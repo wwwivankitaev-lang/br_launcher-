@@ -76,6 +76,11 @@ public interface IDemoLedgerService
     DemoOperationResult BeginPhoneChange(string phone);
     DemoOperationResult ConfirmPhoneChange(string code);
     DemoOperationResult SetTwoFactor(bool enabled);
+    DemoOperationResult ChangePassword(string newPassword, string confirmation);
+    DemoOperationResult BeginEmailChange(string email);
+    DemoOperationResult ConfirmEmailChange(string code);
+    DemoOperationResult BeginPhoneChange(string phone);
+    DemoOperationResult ConfirmPhoneChange(string code);
 }
 
 public sealed class DemoLedgerService : IDemoLedgerService
