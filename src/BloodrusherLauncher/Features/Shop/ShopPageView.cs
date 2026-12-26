@@ -34,7 +34,7 @@ public sealed class ShopPageView : UserControl
     public void RefreshAccountBalance()
     {
         if (balanceText is not null)
-            balanceText.Text = checkout.BrBalance.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) + " BR";
+            balanceText.Text = commerce.BrBalance.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) + " BR";
     }
 
     public void UpdateViewport(double availableHeight)
