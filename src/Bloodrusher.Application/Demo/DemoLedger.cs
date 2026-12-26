@@ -46,6 +46,7 @@ public interface IDemoLedgerService
     DemoLedger Current { get; }
     DemoOperationResult TopUp(int amount);
     DemoOperationResult Purchase(string productId, string productName, int price);
+    DemoOperationResult BuyCoinPack(string productId, int coins, int price);
     DemoOperationResult ApplyPromoCode(string code);
     DemoOperationResult PurchaseBattlePass(int price);
 }
@@ -94,6 +95,28 @@ public sealed class DemoLedgerService : IDemoLedgerService
             if (current.Balance < price) return DemoOperationResult.Failure($"Недостаточно BR. Нужно {price}, доступно {current.Balance}.", current);
             var tx = new DemoTransaction("purchase:" + productId, "Покупка", productName, -price, timeProvider.GetUtcNow());
             return Commit(current with { Balance = current.Balance - price, Transactions = Prepend(current, tx) }, $"Покупка «{productName}» выполнена.");
+        }
+    }
+
+    public DemoOperationResult BuyCoinPack(string productId, int coins, int price)
+    {
+        lock (gate)
+        {
+            if (string.IsNullOrWhiteSpace(productId) || coins <= 0 || price <= 0)
+                return DemoOperationResult.Failure("Некорректный пакет BR.", current);
+            if (current.Transactions.Any(x => x.Kind == "Покупка BR" && x.Id == "coin-pack:" + productId))
+                return DemoOperationResult.Failure("Этот пакет уже куплен.", current);
+            if (current.Balance < price)
+                return DemoOperationResult.Failure($"Недостаточно BR. Нужно {price}, доступно {current.Balance}.", current);
+            if ((long)current.Balance - price + coins > 1_000_000_000)
+                return DemoOperationResult.Failure("Достигнут лимит демонстрационного баланса.", current);
+            var debit = new DemoTransaction("coin-pack:" + productId, "Покупка BR", $"Пакет {coins:N0} BR", -price, timeProvider.GetUtcNow());
+            var credit = new DemoTransaction(Guid.NewGuid().ToString("N"), "Начисление BR", "Демо-пакет валюты", coins, timeProvider.GetUtcNow());
+            return Commit(current with
+            {
+                Balance = current.Balance - price + coins,
+                Transactions = new[] { debit, credit }.Concat(current.Transactions).Take(500).ToArray()
+            }, $"Пакет начислен: +{coins:N0} BR за {price:N0} BR.");
         }
     }
 
