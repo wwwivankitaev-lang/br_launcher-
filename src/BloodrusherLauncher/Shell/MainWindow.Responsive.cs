@@ -1,0 +1,170 @@
+using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+
+namespace BloodrusherLauncher;
+
+public partial class MainWindow : Window
+{
+private Grid TwoColumns(double left = 1, double right = 1)
+    {
+        // The Viewbox scales the complete fixed-design canvas. Column structure never reflows.
+        var grid = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(left, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(right, GridUnitType.Star) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        return grid;
+    }
+
+private UniformGrid ResponsiveGrid(int wideColumns, int compactColumns = 2, int narrowColumns = 1)
+    {
+        // Keep the approved full-screen composition; Viewbox scales it as one unit.
+        return new UniformGrid { Columns = wideColumns, Rows = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
+    }
+
+private Grid CreateStandardTabGrid(string[] labels, Action<string> onSelected, Func<string, string>? displayLabel = null)
+    {
+        // All categories stay on one row. The available width is divided equally
+        // by the actual number of tabs, so adding a fifth shop category never
+        // wraps it onto a second line or changes the vertical layout.
+        var columns = Math.Max(1, labels.Length);
+        var grid = new Grid
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 0, 0, 2)
+        };
+
+        for (var i = 0; i < columns; i++)
+            grid.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(1, GridUnitType.Star)
+            });
+
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        for (var i = 0; i < labels.Length; i++)
+        {
+            var label = labels[i];
+            var button = B(displayLabel?.Invoke(label) ?? label,
+                (_, _) => onSelected(label));
+
+            button.Height = 38;
+            button.MinHeight = 38;
+            button.MaxHeight = 38;
+            button.MaxWidth = double.PositiveInfinity;
+            button.MinWidth = 0;
+            button.Margin = new Thickness(5, 0, 5, 8);
+            button.HorizontalAlignment = HorizontalAlignment.Stretch;
+            button.VerticalAlignment = VerticalAlignment.Stretch;
+            button.HorizontalContentAlignment = HorizontalAlignment.Center;
+            button.VerticalContentAlignment = VerticalAlignment.Center;
+
+            Grid.SetRow(button, 0);
+            Grid.SetColumn(button, i);
+            grid.Children.Add(button);
+        }
+
+        return grid;
+    }
+
+    private void MainScrollViewer_SizeChanged(object sender, SizeChangedEventArgs e) => ScheduleResponsiveRefresh();
+
+private void ScheduleResponsiveRefresh()
+    {
+        if (!IsLoaded || isClosing || responsiveRefreshOperation?.Status == DispatcherOperationStatus.Pending)
+            return;
+
+        responsiveRefreshOperation = Dispatcher.BeginInvoke(new Action(() =>
+        {
+            responsiveRefreshOperation = null;
+            if (!IsLoaded || isClosing) return;
+            UpdateResponsiveLayout();
+        }), DispatcherPriority.Render);
+    }
+
+
+private void RefreshArtworkScaling()
+    {
+        if (Root == null || !IsLoaded || isClosing)
+            return;
+
+        foreach (var image in FindVisualChildren<System.Windows.Controls.Image>(Root)
+                     .Where(image => image.Tag as string == "ResponsiveArtwork"))
+        {
+            var width = image.ActualWidth;
+            var height = image.ActualHeight;
+            if (width <= 0 || height <= 0 || image.Source == null)
+                continue;
+
+            var sourceWidth = image.Source.Width;
+            var sourceHeight = image.Source.Height;
+            if (sourceWidth <= 0 || sourceHeight <= 0)
+                continue;
+
+            var viewportAspect = width / height;
+            var sourceAspect = sourceWidth / sourceHeight;
+            if (viewportAspect <= 0 || sourceAspect <= 0 ||
+                double.IsNaN(viewportAspect) || double.IsNaN(sourceAspect))
+                continue;
+
+            // Similar aspect ratios need only a subtle 6% zoom. More aggressive
+            // crops receive up to 10% so the artwork still fills the viewport edges.
+            var aspectDifference = Math.Abs(Math.Log(viewportAspect / sourceAspect));
+            var scale = 1.06 + Math.Clamp(aspectDifference * 0.025, 0, 0.04);
+            if (image.RenderTransform is not ScaleTransform transform)
+            {
+                transform = new ScaleTransform(scale, scale);
+                image.RenderTransform = transform;
+            }
+            else
+            {
+                transform.ScaleX = scale;
+                transform.ScaleY = scale;
+            }
+        }
+    }
+
+private void UpdateResponsiveLayout()
+    {
+        if (isUpdatingResponsiveLayout) return;
+        isUpdatingResponsiveLayout = true;
+        try
+        {
+            var availableHeight = MainScrollViewer.ViewportHeight;
+            if (availableHeight <= 0 || double.IsInfinity(availableHeight))
+                availableHeight = MainScrollViewer.ActualHeight;
+            if (availableHeight <= 0 || double.IsInfinity(availableHeight)) return;
+
+            // Re-evaluate image zoom whenever the reference canvas is resized or restored.
+            // Image controls keep UniformToFill; this adds only a small, aspect-aware overscan.
+            RefreshArtworkScaling();
+
+            // Every page is laid out once on the reference canvas. Only explicitly
+            // tagged top-level sections may share the remaining design-canvas height.
+            PageContent.MinHeight = Math.Max(0, availableHeight - 8);
+
+            // The shop is a fixed top section plus a catalogue that fills every
+            // remaining viewport pixel. Keep only the inner product list scrollable.
+            if (activePage == "Магазин")
+            {
+                PageContent.Children.OfType<ShopPageView>().FirstOrDefault()?.UpdateViewport(availableHeight);
+                return;
+            }
+
+            if (activePage == "Главная")
+                PageContent.Children.OfType<HomePageView>().FirstOrDefault()?.UpdateViewport(availableHeight);
+
+        }
+        finally
+        {
+            isUpdatingResponsiveLayout = false;
+        }
+    }
+}
