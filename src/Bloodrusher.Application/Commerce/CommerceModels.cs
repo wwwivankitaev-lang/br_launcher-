@@ -132,6 +132,11 @@ public interface IDemoCommerceRepository
     void Save(DemoCommerceSnapshot snapshot);
 }
 
+public interface IDemoPurchaseService
+{
+    DemoPurchase? CreateForPaidOrder(DemoOrder order, IReadOnlyList<DemoPurchase> existingPurchases, DateTimeOffset purchasedAt);
+}
+
 public interface IDemoOrderService
 {
     DemoCommerceSnapshot Current { get; }
