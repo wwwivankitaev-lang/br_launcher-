@@ -280,8 +280,9 @@ private Border CreateBattlePassBanner()
             T("Открой дополнительную линейку наград сезона.", 10, false, "#FFD0AEB7"),
             T("249 BR", 25, true));
         purchaseStack.VerticalAlignment = VerticalAlignment.Center;
-        var purchaseButton = B("Купить пропуск", (s,e) =>
-            ToastMsg("Покупка боевого пропуска за 249 ₽ пока не подключена."));
+        var purchaseButton = B(ledger.Current.BattlePassOwned ? "Пропуск активирован" : "Купить пропуск · 249 BR", (s,e) =>
+            RunLedger(() => ledger.PurchaseBattlePass(249)));
+        purchaseButton.IsEnabled = !ledger.Current.BattlePassOwned;
         purchaseButton.MinHeight = 34;
         purchaseButton.MinWidth = 0;
         purchaseButton.Margin = new Thickness(0, 8, 0, 0);
