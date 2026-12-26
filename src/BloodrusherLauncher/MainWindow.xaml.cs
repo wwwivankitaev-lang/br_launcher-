@@ -64,6 +64,7 @@ public partial class MainWindow : Window
     private readonly ShopPageViewModel shopPageViewModel;
     private readonly NewsPageViewModel newsPageViewModel;
     private readonly AboutPageViewModel aboutPageViewModel;
+    private readonly AccountPageViewModel accountPageViewModel;
     private readonly PageLifecycleCoordinator pageLifecycleCoordinator = new();
     private readonly IReadOnlyDictionary<string, FeaturePageRegistration> featurePages;
     private readonly CharacterSelectorView homeCharacterSelector;
@@ -84,6 +85,7 @@ public partial class MainWindow : Window
         shopPageViewModel = new ShopPageViewModel();
         newsPageViewModel = new NewsPageViewModel();
         aboutPageViewModel = new AboutPageViewModel();
+        accountPageViewModel = new AccountPageViewModel();
 
         var savedSettings = this.settingsService.Current;
         selectedTheme = savedSettings.Theme;
@@ -223,6 +225,7 @@ public partial class MainWindow : Window
             Brush = value => Brush(value),
             OpenDetails = (title, body, key) => OpenDetails(title, body, key),
             Notify = message => ToastMsg(message),
+            Navigate = page => Navigate(page),
             ShowModal = (title, message) => ShowModal(title, message),
             GetHomeCharacterSelector = () => GetHomeCharacterSelector(),
             EnsureLocalCharactersLoaded = () => EnsureLocalCharactersLoaded(),
