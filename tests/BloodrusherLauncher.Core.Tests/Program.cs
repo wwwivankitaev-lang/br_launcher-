@@ -19,6 +19,7 @@ using Bloodrusher.Application.Common;
 using Bloodrusher.Application.Features;
 using Bloodrusher.Application.Navigation;
 using Bloodrusher.Infrastructure;
+using Bloodrusher.Infrastructure.Logging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -271,6 +272,29 @@ internal static class Program
                 $"Architecture boundary violated: {assembly.GetName().Name} references {forbidden.Name}.");
     }
 
+    private static void TestFileLoggerUsesGeneralLogName()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "BloodrusherLoggerTests", Guid.NewGuid().ToString("N"));
+        var paths = new TestAppPaths(root);
+        try
+        {
+            using (var provider = new FileLoggerProvider(paths))
+                provider.CreateLogger("test").LogInformation("logger smoke test");
+
+            var generalLog = Path.Combine(paths.LogsDirectory, "launcher.log");
+            var crashLog = Path.Combine(paths.LogsDirectory, "launcher-crash.log");
+            Equal(true, File.Exists(generalLog), "normal diagnostics use launcher.log");
+            Equal(false, File.Exists(crashLog), "normal diagnostics do not create crash log");
+            Equal(true, File.ReadAllText(generalLog).Contains("logger smoke test", StringComparison.Ordinal),
+                "normal diagnostic entry is persisted");
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static void TestArchitectureBoundaries()
     {
         var core = typeof(CharacterProfile).Assembly;
@@ -509,6 +533,7 @@ internal static class Program
     private static void Main()
     {
         TestArchitectureBoundaries();
+        TestFileLoggerUsesGeneralLogName();
         TestPageLifecycleCoordinator().GetAwaiter().GetResult();
         TestPageLifecycleCancelsInFlightActivation().GetAwaiter().GetResult();
         TestEditorImagePathsStayInsideAssetDirectory();

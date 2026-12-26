@@ -23,7 +23,7 @@ public sealed class FileLoggerProvider : ILoggerProvider
         try
         {
             Directory.CreateDirectory(paths.LogsDirectory);
-            var filePath = Path.Combine(paths.LogsDirectory, "launcher-crash.log");
+            var filePath = Path.Combine(paths.LogsDirectory, "launcher.log");
             if (File.Exists(filePath) && new FileInfo(filePath).Length >= MaximumLogBytes)
             {
                 var previous = filePath + ".1";

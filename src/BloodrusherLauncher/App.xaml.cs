@@ -112,19 +112,23 @@ public partial class App : Application
     }
 
     private static void WriteEmergencyStartupLog(Exception exception)
+        => WriteCrashLog("Application startup failed before logging was initialized.", exception);
+
+    private static void WriteCrashLog(string message, Exception? exception)
     {
         try
         {
             var directory = Path.Combine(AppContext.BaseDirectory, "Logs");
             Directory.CreateDirectory(directory);
             var path = Path.Combine(directory, "launcher-crash.log");
+            var details = exception is null ? string.Empty : Environment.NewLine + exception;
             File.AppendAllText(
                 path,
-                $"{DateTimeOffset.Now:O} [Critical] Application startup failed before logging was initialized.{Environment.NewLine}{exception}{Environment.NewLine}");
+                $"{DateTimeOffset.Now:O} [Critical] {message}{details}{Environment.NewLine}");
         }
         catch
         {
-            // A failure to write diagnostics must not hide the original startup exception.
+            // A failure to write diagnostics must not hide the original exception.
         }
     }
 
@@ -145,6 +149,7 @@ public partial class App : Application
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         logger?.LogCritical(e.Exception, "Unhandled exception on the WPF dispatcher.");
+        WriteCrashLog("Unhandled exception on the WPF dispatcher.", e.Exception);
         // Do not mark an unknown exception as handled. The default WPF failure
         // behavior remains intact; the exception is now captured in the log.
     }
@@ -152,9 +157,15 @@ public partial class App : Application
     private void OnDomainUnhandledException(object sender, UnhandledExceptionEventArgs e)
     {
         if (e.ExceptionObject is Exception exception)
+        {
             logger?.LogCritical(exception, "Unhandled application-domain exception. IsTerminating={IsTerminating}", e.IsTerminating);
+            WriteCrashLog($"Unhandled application-domain exception. IsTerminating={e.IsTerminating}", exception);
+        }
         else
+        {
             logger?.LogCritical("Unhandled application-domain exception: {ExceptionObject}", e.ExceptionObject);
+            WriteCrashLog("Unhandled application-domain exception: " + e.ExceptionObject, null);
+        }
     }
 
     private void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
