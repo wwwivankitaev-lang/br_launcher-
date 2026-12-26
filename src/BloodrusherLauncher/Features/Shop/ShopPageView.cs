@@ -230,15 +230,16 @@ private Border CreateBattlePassBanner()
             Padding = new Thickness(15),
             Margin = new Thickness(0, 0, 0, 3)
         };
+        var passProduct = commerce.FindProduct("pass-season-1");
         var passOwned = commerce.IsPurchased("pass-season-1");
         var purchaseStack = S(
             T("ДОСТУП К ПРЕМИУМУ", 9, true, "#FFE05A64"),
             T("Боевой пропуск", 18, true),
             T("Открой дополнительную линейку наград сезона.", 10, false, "#FFD0AEB7"),
-            T(StorePrice.Format(24900, "RUB"), 25, true));
+            T(passProduct is null ? "Недоступно" : StorePrice.Format(passProduct.AmountDueMinorUnits, passProduct.CurrencyCode), 25, true));
         purchaseStack.VerticalAlignment = VerticalAlignment.Center;
         var purchaseButton = B(passOwned ? "Уже приобретён" : "Оформить заказ", (s,e) => context.OpenCheckout("pass-season-1"));
-        purchaseButton.IsEnabled = !passOwned;
+        purchaseButton.IsEnabled = !passOwned && passProduct is { IsAvailable: true };
         purchaseButton.MinHeight = 34;
         purchaseButton.MinWidth = 0;
         purchaseButton.Margin = new Thickness(0, 8, 0, 0);
