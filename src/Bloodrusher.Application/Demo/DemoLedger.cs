@@ -2,12 +2,27 @@ namespace Bloodrusher.Application.Demo;
 
 public sealed record DemoTransaction(string Id, string Kind, string Description, int Amount, DateTimeOffset CreatedAt);
 
+public sealed record DemoAccount
+{
+    public string Email { get; init; } = "player@bloodrusher.demo";
+    public string Phone { get; init; } = "+7 900 000-00-00";
+    public bool EmailVerified { get; init; } = true;
+    public bool PhoneVerified { get; init; }
+    public bool TwoFactorEnabled { get; init; }
+    public DateTimeOffset? PasswordChangedAt { get; init; }
+    public string? PendingEmail { get; init; }
+    public string? PendingPhone { get; init; }
+    public IReadOnlyList<string> RecoveryCodes { get; init; } = [];
+    public static DemoAccount Default => new();
+}
+
 public sealed record DemoLedger
 {
     public const int CurrentSchemaVersion = 1;
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
     public int Balance { get; init; } = 500;
     public bool BattlePassOwned { get; init; }
+    public DemoAccount Account { get; init; } = DemoAccount.Default;
     public IReadOnlyList<DemoTransaction> Transactions { get; init; } = [];
     public IReadOnlyList<string> UsedPromoCodes { get; init; } = [];
 
@@ -18,6 +33,12 @@ public sealed record DemoLedger
         return this with
         {
             SchemaVersion = CurrentSchemaVersion,
+            Account = (Account ?? DemoAccount.Default) with
+            {
+                Email = Account?.Email?.Trim() is { Length: > 0 } email ? email : DemoAccount.Default.Email,
+                Phone = Account?.Phone?.Trim() is { Length: > 0 } phone ? phone : DemoAccount.Default.Phone,
+                RecoveryCodes = (Account?.RecoveryCodes ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).Take(20).ToArray()
+            },
             Balance = Math.Clamp(Balance, 0, 1_000_000_000),
             Transactions = (Transactions ?? []).Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Id) &&
                 !string.IsNullOrWhiteSpace(x.Kind) && !string.IsNullOrWhiteSpace(x.Description)).Take(500).ToArray(),
@@ -49,6 +70,12 @@ public interface IDemoLedgerService
     DemoOperationResult BuyCoinPack(string productId, int coins, int price);
     DemoOperationResult ApplyPromoCode(string code);
     DemoOperationResult PurchaseBattlePass(int price);
+    DemoOperationResult ChangePassword(string newPassword, string confirmation);
+    DemoOperationResult BeginEmailChange(string email);
+    DemoOperationResult ConfirmEmailChange(string code);
+    DemoOperationResult BeginPhoneChange(string phone);
+    DemoOperationResult ConfirmPhoneChange(string code);
+    DemoOperationResult SetTwoFactor(bool enabled);
 }
 
 public sealed class DemoLedgerService : IDemoLedgerService
@@ -143,6 +170,81 @@ public sealed class DemoLedgerService : IDemoLedgerService
             if (amount == 0) return DemoOperationResult.Failure("Промокод не найден.", current);
             return Commit(current with { Balance = current.Balance + amount, UsedPromoCodes = current.UsedPromoCodes.Append(normalized).ToArray(),
                 Transactions = Add(current, "Промокод", normalized, amount) }, $"Промокод применён: +{amount} BR.");
+        }
+    }
+
+    public DemoOperationResult ChangePassword(string newPassword, string confirmation)
+    {
+        lock (gate)
+        {
+            if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 8)
+                return DemoOperationResult.Failure("Пароль должен содержать не менее 8 символов.", current);
+            if (!string.Equals(newPassword, confirmation, StringComparison.Ordinal))
+                return DemoOperationResult.Failure("Пароли не совпадают.", current);
+            return Commit(current with { Account = current.Account with { PasswordChangedAt = timeProvider.GetUtcNow() } },
+                "Демо-пароль изменён. Пароль не сохраняется.");
+        }
+    }
+
+    public DemoOperationResult BeginEmailChange(string email)
+    {
+        lock (gate)
+        {
+            if (!System.Net.Mail.MailAddress.TryCreate(email?.Trim(), out var parsed) ||
+                !string.Equals(parsed.Address, email?.Trim(), StringComparison.OrdinalIgnoreCase))
+                return DemoOperationResult.Failure("Введите корректный адрес электронной почты.", current);
+            return Commit(current with { Account = current.Account with { PendingEmail = parsed.Address } },
+                "Демо-код подтверждения: 246810");
+        }
+    }
+
+    public DemoOperationResult ConfirmEmailChange(string code)
+    {
+        lock (gate)
+        {
+            if (current.Account.PendingEmail is null)
+                return DemoOperationResult.Failure("Сначала укажите новый адрес.", current);
+            if (!string.Equals(code?.Trim(), "246810", StringComparison.Ordinal))
+                return DemoOperationResult.Failure("Код не подошёл. Демо-код: 246810", current);
+            return Commit(current with { Account = current.Account with { Email = current.Account.PendingEmail,
+                PendingEmail = null, EmailVerified = true } }, "Электронная почта подтверждена.");
+        }
+    }
+
+    public DemoOperationResult BeginPhoneChange(string phone)
+    {
+        lock (gate)
+        {
+            var digits = new string((phone ?? string.Empty).Where(char.IsDigit).ToArray());
+            if (digits.Length < 10 || digits.Length > 15)
+                return DemoOperationResult.Failure("Введите номер телефона от 10 до 15 цифр.", current);
+            return Commit(current with { Account = current.Account with { PendingPhone = phone.Trim() } },
+                "Демо-SMS код: 135790");
+        }
+    }
+
+    public DemoOperationResult ConfirmPhoneChange(string code)
+    {
+        lock (gate)
+        {
+            if (current.Account.PendingPhone is null)
+                return DemoOperationResult.Failure("Сначала укажите номер телефона.", current);
+            if (!string.Equals(code?.Trim(), "135790", StringComparison.Ordinal))
+                return DemoOperationResult.Failure("Код не подошёл. Демо-код: 135790", current);
+            return Commit(current with { Account = current.Account with { Phone = current.Account.PendingPhone,
+                PendingPhone = null, PhoneVerified = true } }, "Номер телефона подтверждён.");
+        }
+    }
+
+    public DemoOperationResult SetTwoFactor(bool enabled)
+    {
+        lock (gate)
+        {
+            if (current.Account.TwoFactorEnabled == enabled)
+                return DemoOperationResult.Failure(enabled ? "Двухфакторная защита уже включена." : "Двухфакторная защита уже выключена.", current);
+            var codes = enabled ? new[] { "BR-A7K2-P9M4", "BR-D3Q8-T5V1", "BR-H6N2-W4X9", "BR-L8C5-Z1R7" } : [];
+            return Commit(current with { Account = current.Account with { TwoFactorEnabled = enabled, RecoveryCodes = codes } },
+                enabled ? "2FA включена. Демо-коды восстановления сохранены." : "2FA выключена.");
         }
     }
 
