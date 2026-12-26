@@ -230,6 +230,7 @@ public partial class MainWindow : Window
             OpenDetails = (title, body, key) => OpenDetails(title, body, key),
             Notify = message => ToastMsg(message),
             Navigate = page => Navigate(page),
+            OpenSupportReport = OpenSupportReport,
             OpenCheckout = productId => OpenCheckout(productId),
             OpenOrderHistory = () => OpenOrderHistory(),
             OpenCoinTopUp = () => OpenCoinTopUp(),
@@ -1536,7 +1537,13 @@ private void CloseDetails()
             new DoubleAnimation(startOpacity, 0, TimeSpan.FromMilliseconds(190)));
     }
 
-private void Notifications_Click(object s, RoutedEventArgs e)
+private void OpenSupportReport()
+    {
+        accountPageViewModel.SelectSection("Активность");
+        Navigate("Аккаунт");
+    }
+
+    private void Notifications_Click(object s, RoutedEventArgs e)
     {
         Navigate("Аккаунт");
     }
