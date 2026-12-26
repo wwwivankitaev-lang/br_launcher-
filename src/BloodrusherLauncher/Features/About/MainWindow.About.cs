@@ -9,7 +9,7 @@ namespace BloodrusherLauncher;
 public partial class MainWindow
 {
     private void About()
-        => PageContent.Children.Add(new AboutPageView(pageContext, aboutPageViewModel));
+        => PageContent.Children.Add(new AboutPageView(pageContext, aboutPageViewModel, demoLedgerService));
 
     private void ShowModal(string title, string message)
     {
