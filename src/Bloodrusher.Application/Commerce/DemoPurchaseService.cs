@@ -1,10 +1,5 @@
 namespace Bloodrusher.Application.Commerce;
 
-public interface IDemoPurchaseService
-{
-    DemoPurchase? CreateForPaidOrder(DemoOrder order, IReadOnlyList<DemoPurchase> existingPurchases, DateTimeOffset purchasedAt);
-}
-
 /// <summary>Records a local entitlement once; this service does not grant anything in Minecraft.</summary>
 public sealed class DemoPurchaseService : IDemoPurchaseService
 {
