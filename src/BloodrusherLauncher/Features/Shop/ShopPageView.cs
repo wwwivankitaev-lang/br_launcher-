@@ -20,6 +20,7 @@ public sealed class ShopPageView : UserControl
     private Grid? shopLayoutGrid;
     private ScrollViewer? shopProductsScroll;
     private StackPanel? shopContent;
+    private TextBlock? balanceText;
 
     public ShopPageView(LauncherPageContext context, ShopPageViewModel viewModel, IDemoCheckoutService commerce)
     {
@@ -28,6 +29,12 @@ public sealed class ShopPageView : UserControl
         this.commerce = commerce ?? throw new ArgumentNullException(nameof(commerce));
         DataContext = viewModel;
         Build();
+    }
+
+    public void RefreshAccountBalance()
+    {
+        if (balanceText is not null)
+            balanceText.Text = checkout.BrBalance.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) + " BR";
     }
 
     public void UpdateViewport(double availableHeight)
@@ -85,12 +92,24 @@ public sealed class ShopPageView : UserControl
         battlePassPanel.CornerRadius = new CornerRadius(9);
         topRow.Children.Add(battlePassPanel);
 
-        var accountPanel = S(
-            T("ОПЛАТА МАГАЗИНА", 9, true, "#FFE05A64"),
-            T("Демонстрационная оплата · RUB", 17, true),
-            T("Деньги не списываются. Баланс BR на оплату магазина не влияет.", 9, false, "#FFB8ADB5"),
-            B("История заказов", (s,e) => ShowOrderHistory()),
-            B("Аккаунт и безопасность", (s,e) => context.Navigate("Аккаунт")));
+        var accountPanel = S();
+        var accountHeader = TwoColumns(.28, 1);
+        var accountMark = T("BR", 13, true, "#FFFF6570");
+        accountMark.HorizontalAlignment = HorizontalAlignment.Center;
+        accountMark.VerticalAlignment = VerticalAlignment.Center;
+        accountHeader.Children.Add(C(accountMark, new Thickness(5), hover: false));
+        var accountBalance = S(
+            T("БАЛАНС АККАУНТА", 9, true, "#FFE05A64"),
+            T("Ваш игровой баланс", 9, false, "#FFB8ADB5"));
+        balanceText = T("", 20, true);
+        accountBalance.Children.Add(balanceText);
+        accountHeader.Children.Add(accountBalance);
+        Grid.SetColumn(accountHeader.Children[1], 1);
+        accountPanel.Children.Add(accountHeader);
+        accountPanel.Children.Add(B("＋ Пополнить аккаунт", (s,e) => context.OpenCoinTopUp()));
+        accountPanel.Children.Add(B("История заказов", (s,e) => ShowOrderHistory()));
+        accountPanel.Children.Add(B("Аккаунт и безопасность", (s,e) => context.Navigate("Аккаунт")));
+        RefreshAccountBalance();
         topRow.Children.Add(C(accountPanel, new Thickness(12)));
         Grid.SetColumn(topRow.Children[1], 1);
         Grid.SetRow(topRow, 0);
