@@ -346,7 +346,7 @@ public sealed class OrderCheckoutWindow : Window
             (dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4);
     }
 
-    private async void ProcessOutcomeAsync(DemoPaymentOutcome outcome)
+    private async Task ProcessOutcomeAsync(DemoPaymentOutcome outcome)
     {
         if (busy || order?.PaymentAttemptId is null) return;
         busy = true;
@@ -414,6 +414,7 @@ public sealed class OrderCheckoutWindow : Window
         var heading = T("История заказов", 22, true);
         body.Children.Add(heading);
         body.Children.Add(T("Фильтр по статусу и поиск по номеру заказа или товару.", 11));
+        var rows = new StackPanel();
         var search = new TextBox
         {
             Text = searchText, Margin = new Thickness(0, 7, 0, 6), Padding = new Thickness(9),
@@ -430,7 +431,6 @@ public sealed class OrderCheckoutWindow : Window
         AddFilter(filters, "Ошибки", DemoOrderStatus.Failed);
         AddFilter(filters, "Истекли", DemoOrderStatus.Expired);
         body.Children.Add(filters);
-        var rows = new StackPanel();
         body.Children.Add(rows);
         RefreshHistoryRows(rows);
     }
@@ -486,7 +486,7 @@ public sealed class OrderCheckoutWindow : Window
         Render();
     }
 
-    private async void CreateOrder()
+    private void CreateOrder()
     {
         if (busy || product is null) return;
         busy = true;
