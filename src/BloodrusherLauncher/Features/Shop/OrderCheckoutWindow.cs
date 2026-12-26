@@ -44,6 +44,7 @@ public sealed class OrderCheckoutWindow : Window
     private string secureCode = "";
     private int secureFailures;
     private bool isShowingCvv;
+    private DateTimeOffset secureExpiresAt;
 
     public OrderCheckoutWindow(
         LauncherPageContext context,
@@ -480,8 +481,11 @@ public sealed class OrderCheckoutWindow : Window
             cardCvvVisibleInput.TextChanged += (_, _) => UpdateCardPreview();
             cardCvvInput.Visibility = Visibility.Collapsed;
             cardCvvVisibleInput.Visibility = Visibility.Visible;
-            var parent = (Panel)cardCvvInput.Parent;
-            parent.Children.Insert(parent.Children.IndexOf(cardCvvInput), cardCvvVisibleInput);
+            if (cardCvvVisibleInput.Parent is null)
+            {
+                var parent = (Panel)cardCvvInput.Parent;
+                parent.Children.Insert(parent.Children.IndexOf(cardCvvInput), cardCvvVisibleInput);
+            }
         }
         else
         {
@@ -527,6 +531,7 @@ public sealed class OrderCheckoutWindow : Window
         ClearCardFieldsOnly();
         secureCode = RandomNumberGenerator.GetInt32(100000, 1000000).ToString(System.Globalization.CultureInfo.InvariantCulture);
         secureFailures = 0;
+        secureExpiresAt = DateTimeOffset.UtcNow.AddSeconds(90);
         screen = Screen.Secure;
         Render();
     }
@@ -774,7 +779,7 @@ public sealed class OrderCheckoutWindow : Window
     private async Task CheckExpiryAsync()
     {
         if (order is null || screen is not (Screen.Payment or Screen.Secure)) { expiryTimer.Stop(); return; }
-        var remaining = order.ExpiresAt - DateTimeOffset.UtcNow;
+        var remaining = screen == Screen.Secure ? secureExpiresAt - DateTimeOffset.UtcNow : order.ExpiresAt - DateTimeOffset.UtcNow;
         if (remaining <= TimeSpan.Zero)
         {
             expiryTimer.Stop();
@@ -787,8 +792,9 @@ public sealed class OrderCheckoutWindow : Window
     private void UpdateCountdown()
     {
         if (countdownLabel is null || order is null) return;
-        var remaining = order.ExpiresAt - DateTimeOffset.UtcNow;
-        countdownLabel.Text = "Время заказа: " + Math.Max(0, (int)remaining.TotalMinutes).ToString("00") + ":" +
+        var remaining = screen == Screen.Secure ? secureExpiresAt - DateTimeOffset.UtcNow : order.ExpiresAt - DateTimeOffset.UtcNow;
+        countdownLabel.Text = (screen == Screen.Secure ? "Код действует: " : "Время заказа: ") +
+            Math.Max(0, (int)remaining.TotalMinutes).ToString("00") + ":" +
             Math.Max(0, remaining.Seconds).ToString("00");
     }
 
