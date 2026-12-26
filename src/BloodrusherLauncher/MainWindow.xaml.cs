@@ -239,6 +239,7 @@ public partial class MainWindow : Window
             EnsureLocalCharactersLoaded = () => EnsureLocalCharactersLoaded(),
             HandlePlayClick = () => HandlePlayClick(),
             LauncherVersionLabel = GetLauncherVersionLabel,
+            CurrentTheme = () => selectedTheme,
             IsCarouselEditingLocked = () => carouselEditingLocked,
 #if DEVELOPER_BUILD
             UpdateHomeSlideEditor = () => { if (editing?.IsCarousel == true) CloseEditor(false); },
