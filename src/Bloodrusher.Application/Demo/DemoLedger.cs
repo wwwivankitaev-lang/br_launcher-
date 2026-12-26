@@ -2,6 +2,11 @@ namespace Bloodrusher.Application.Demo;
 
 public sealed record DemoTransaction(string Id, string Kind, string Description, int Amount, DateTimeOffset CreatedAt);
 
+public sealed record DemoNotification(string Id, string Title, string Body, DateTimeOffset CreatedAt, bool IsRead);
+public sealed record DemoSupportTicket(string Id, string Category, string Description, string? AttachmentName, string Status, DateTimeOffset CreatedAt);
+public sealed record DemoSession(string Id, string Device, string Location, bool IsCurrent, DateTimeOffset LastActive);
+public sealed record DemoActivityEvent(string Id, string Description, DateTimeOffset CreatedAt);
+
 public sealed record DemoAccount
 {
     public string Email { get; init; } = "player@bloodrusher.demo";
@@ -18,11 +23,15 @@ public sealed record DemoAccount
 
 public sealed record DemoLedger
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
     public int Balance { get; init; } = 500;
     public bool BattlePassOwned { get; init; }
     public DemoAccount Account { get; init; } = DemoAccount.Default;
+    public IReadOnlyList<DemoNotification> Notifications { get; init; } = [];
+    public IReadOnlyList<DemoSupportTicket> SupportTickets { get; init; } = [];
+    public IReadOnlyList<DemoSession> Sessions { get; init; } = [];
+    public IReadOnlyList<DemoActivityEvent> Activity { get; init; } = [];
     public IReadOnlyList<DemoTransaction> Transactions { get; init; } = [];
     public IReadOnlyList<string> UsedPromoCodes { get; init; } = [];
 
@@ -40,6 +49,10 @@ public sealed record DemoLedger
                 RecoveryCodes = (Account?.RecoveryCodes ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).Take(20).ToArray()
             },
             Balance = Math.Clamp(Balance, 0, 1_000_000_000),
+            Notifications = (Notifications ?? []).Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Id) && !string.IsNullOrWhiteSpace(x.Title) && !string.IsNullOrWhiteSpace(x.Body)).Take(200).ToArray(),
+            SupportTickets = (SupportTickets ?? []).Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Id) && !string.IsNullOrWhiteSpace(x.Category) && !string.IsNullOrWhiteSpace(x.Description)).Take(200).ToArray(),
+            Sessions = (Sessions ?? []).Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Id) && !string.IsNullOrWhiteSpace(x.Device)).Take(20).ToArray(),
+            Activity = (Activity ?? []).Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Id) && !string.IsNullOrWhiteSpace(x.Description)).Take(500).ToArray(),
             Transactions = (Transactions ?? []).Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Id) &&
                 !string.IsNullOrWhiteSpace(x.Kind) && !string.IsNullOrWhiteSpace(x.Description)).Take(500).ToArray(),
             UsedPromoCodes = (UsedPromoCodes ?? []).Where(x => !string.IsNullOrWhiteSpace(x))
@@ -47,7 +60,19 @@ public sealed record DemoLedger
         };
     }
 
-    public static DemoLedger Default => new();
+    public static DemoLedger Default => new()
+    {
+        Notifications =
+        [
+            new("welcome", "Добро пожаловать", "Данные лаунчера хранятся локально в демонстрационном режиме.", DateTimeOffset.UtcNow, false),
+            new("season", "Новый сезон", "Боевой пропуск и награды доступны в магазине.", DateTimeOffset.UtcNow.AddMinutes(-20), false)
+        ],
+        Sessions =
+        [
+            new("current", "Это устройство", "Текущий сеанс", true, DateTimeOffset.UtcNow),
+            new("demo-desktop", "Windows · Desktop", "Демо-устройство", false, DateTimeOffset.UtcNow.AddHours(-2))
+        ]
+    };
 }
 
 public sealed record DemoOperationResult(bool Succeeded, string Message, DemoLedger State)
@@ -76,6 +101,10 @@ public interface IDemoLedgerService
     DemoOperationResult BeginPhoneChange(string phone);
     DemoOperationResult ConfirmPhoneChange(string code);
     DemoOperationResult SetTwoFactor(bool enabled);
+    DemoOperationResult MarkNotificationRead(string notificationId);
+    DemoOperationResult MarkAllNotificationsRead();
+    DemoOperationResult CreateSupportTicket(string category, string description, string? attachmentName);
+    DemoOperationResult LogoutOtherSessions();
 }
 
 public sealed class DemoLedgerService : IDemoLedgerService
@@ -248,9 +277,58 @@ public sealed class DemoLedgerService : IDemoLedgerService
         }
     }
 
+    public DemoOperationResult MarkNotificationRead(string notificationId)
+    {
+        lock (gate)
+        {
+            if (string.IsNullOrWhiteSpace(notificationId) || !current.Notifications.Any(x => x.Id == notificationId))
+                return DemoOperationResult.Failure("Уведомление не найдено.", current);
+            return Commit(current with { Notifications = current.Notifications.Select(x =>
+                x.Id == notificationId ? x with { IsRead = true } : x).ToArray() }, "Уведомление отмечено прочитанным.");
+        }
+    }
+
+    public DemoOperationResult MarkAllNotificationsRead()
+    {
+        lock (gate)
+            return Commit(current with { Notifications = current.Notifications.Select(x => x with { IsRead = true }).ToArray() },
+                "Все уведомления отмечены прочитанными.");
+    }
+
+    public DemoOperationResult CreateSupportTicket(string category, string description, string? attachmentName)
+    {
+        lock (gate)
+        {
+            if (category != "Техническая проблема" && category != "Платёж/магазин" && category != "Аккаунт" && category != "Предложение")
+                return DemoOperationResult.Failure("Выберите категорию обращения.", current);
+            var text = (description ?? string.Empty).Trim();
+            if (text.Length < 10 || text.Length > 4000)
+                return DemoOperationResult.Failure("Описание должно содержать от 10 до 4000 символов.", current);
+            var ticket = new DemoSupportTicket(Guid.NewGuid().ToString("N"), category, text,
+                string.IsNullOrWhiteSpace(attachmentName) ? null : Path.GetFileName(attachmentName.Trim()), "Открыто", timeProvider.GetUtcNow());
+            return Commit(current with { SupportTickets = new[] { ticket }.Concat(current.SupportTickets).Take(200).ToArray() },
+                "Демо-обращение создано: " + ticket.Id.Substring(0, 8));
+        }
+    }
+
+    public DemoOperationResult LogoutOtherSessions()
+    {
+        lock (gate)
+        {
+            var active = current.Sessions.FirstOrDefault(x => x.IsCurrent);
+            IReadOnlyList<DemoSession> retained = active is null ? Array.Empty<DemoSession>() : new[] { active };
+            return Commit(current with { Sessions = retained }, "Другие демонстрационные сессии завершены.");
+        }
+    }
     private DemoOperationResult Commit(DemoLedger next, string message)
     {
-        try { next = next.Normalize(); repository.Save(next); current = next; PersistenceError = null; return DemoOperationResult.Success(message, current); }
+        try
+        {
+            var activity = new DemoActivityEvent(Guid.NewGuid().ToString("N"), message, timeProvider.GetUtcNow());
+            next = (next with { Activity = new[] { activity }.Concat(next.Activity).Take(500).ToArray() }).Normalize();
+            repository.Save(next); current = next; PersistenceError = null;
+            return DemoOperationResult.Success(message, current);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException)
         { PersistenceError = ex.Message; return DemoOperationResult.Failure("Не удалось сохранить данные. Изменения отменены.", current); }
     }
