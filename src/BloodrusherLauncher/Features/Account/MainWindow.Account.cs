@@ -6,5 +6,5 @@ namespace BloodrusherLauncher;
 public partial class MainWindow
 {
     private void Account()
-        => PageContent.Children.Add(new AccountPageView(pageContext, demoLedgerService));
+        => PageContent.Children.Add(new AccountPageView(pageContext, demoLedgerService, accountPageViewModel));
 }
