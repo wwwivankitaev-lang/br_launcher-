@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using Bloodrusher.Application.Features;
+using Bloodrusher.Application.Demo;
 
 namespace BloodrusherLauncher;
 
@@ -12,15 +13,18 @@ public sealed class ProfilePageView : UserControl
 {
     private readonly LauncherPageContext context;
     private readonly ProfilePageViewModel viewModel;
+    private readonly IDemoLedgerService ledger;
 
     public ProfilePageView(
         LauncherPageContext context,
         ProfilePageViewModel viewModel,
         FrameworkElement characterPreview,
-        FrameworkElement characterControls)
+        FrameworkElement characterControls,
+        IDemoLedgerService ledger)
     {
         this.context = context ?? throw new ArgumentNullException(nameof(context));
         this.viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        this.ledger = ledger ?? throw new ArgumentNullException(nameof(ledger));
         ArgumentNullException.ThrowIfNull(characterPreview);
         ArgumentNullException.ThrowIfNull(characterControls);
         DataContext = viewModel;
@@ -62,12 +66,13 @@ public sealed class ProfilePageView : UserControl
             statGrid.Children.Add(C(S(T(st.Item1, 9, false, "#FFB8ADB5"), T(st.Item2, 15, true)), new Thickness(9)));
         right.Children.Add(statGrid);
 
+        var account = ledger.Current.Account;
         var security = S(T("Аккаунт и безопасность", 15, true),
             T("Управление доступом и защитой учётной записи", 9, false, "#FFB8ADB5"));
-        foreach (var item in new[] { ("Пароль", "Изменение пароля аккаунта", "Настроено"),
-            ("Электронная почта", "Привязка и подтверждение почты", "Не привязана"),
-            ("Телефон", "Привязка номера для защиты", "Не привязан"),
-            ("Двухфакторная аутентификация", "Дополнительная защита аккаунта", "Не настроена") })
+        foreach (var item in new[] { ("Пароль", "Изменение пароля аккаунта", account.PasswordChangedAt is null ? "Не менялся" : "Изменён"),
+            ("Электронная почта", account.Email, account.EmailVerified ? "Подтверждена" : "Не подтверждена"),
+            ("Телефон", account.Phone, account.PhoneVerified ? "Подтверждён" : "Не подтверждён"),
+            ("Двухфакторная аутентификация", "Дополнительная защита аккаунта", account.TwoFactorEnabled ? "Включена" : "Выключена") })
         {
             var rowContent = new Grid { Margin = new Thickness(2, 5, 2, 5) };
             rowContent.ColumnDefinitions.Add(new ColumnDefinition());
@@ -81,8 +86,7 @@ public sealed class ProfilePageView : UserControl
             Grid.SetColumn(state, 1);
             rowContent.Children.Add(state);
 
-            var rowButton = B("", (_, _) =>
-                context.ShowModal(item.Item1, item.Item2 + ". Настройка будет подключена на следующем этапе."), true);
+            var rowButton = B("", (_, _) => context.Navigate("Аккаунт"), true);
             rowButton.Content = rowContent;
             rowButton.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             rowButton.Padding = new Thickness(10, 5, 10, 5);
