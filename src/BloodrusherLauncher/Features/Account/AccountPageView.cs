@@ -111,7 +111,6 @@ public sealed class AccountPageView : UserControl
         accountScroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
         accountScroll.CanContentScroll = false;
         accountScroll.Content = sectionContent;
-        accountScroll.PreviewMouseWheel += OnAccountMouseWheel;
         AddHandler(PreviewMouseWheelEvent, new MouseWheelEventHandler(OnAccountMouseWheel), true);
         root.Children.Add(accountScroll);
         Content = root;
