@@ -17,6 +17,7 @@ using Bloodrusher.Core.Characters;
 using Bloodrusher.Infrastructure.Storage;
 using Bloodrusher.Application.Common;
 using Bloodrusher.Application.Demo;
+using Bloodrusher.Application.Commerce;
 using Bloodrusher.Application.Features;
 using Bloodrusher.Application.Navigation;
 using Bloodrusher.Infrastructure;
@@ -590,6 +591,52 @@ internal static class Program
         Equal(service.Current.Balance, repository.Saved!.Balance, "successful operations persisted");
     }
 
+    private sealed class MemoryDemoCommerceRepository : IDemoCommerceRepository
+    {
+        public DemoCommerceSnapshot? Saved { get; private set; }
+        public DemoCommerceSnapshot Load() => Saved ?? DemoCommerceSnapshot.Default;
+        public void Save(DemoCommerceSnapshot snapshot) => Saved = snapshot;
+    }
+
+    private static async Task TestDemoCommerceLifecycle()
+    {
+        var repository = new MemoryDemoCommerceRepository();
+        var catalog = new DemoProductCatalog();
+        var purchases = new DemoPurchaseService();
+        var orders = new DemoOrderService(repository, catalog, purchases, TimeProvider.System);
+        var provider = new DemoPaymentProvider(TimeProvider.System, new DemoPaymentConfiguration());
+        var checkout = new DemoCheckoutService(catalog, orders, provider);
+
+        Equal("249 ₽", StorePrice.Format(catalog.Find("pass-season-1")!.AmountDueMinorUnits, "RUB"),
+            "catalog stores battle pass in rubles");
+        Equal(true, catalog.Products.All(x => x.CurrencyCode == "RUB" && x.PriceMinorUnits > 0),
+            "all store products use positive RUB prices");
+        var created = checkout.CreateOrder("pass-season-1");
+        Equal(true, created.Succeeded, "checkout creates order from catalog");
+        Equal(DemoOrderStatus.Created, created.Value!.Status, "new order status");
+        var pending = await checkout.BeginPaymentAsync(created.Value.Id, "sbp");
+        Equal(true, pending.Succeeded, "demo SBP intent begins");
+        Equal(DemoOrderStatus.Pending, pending.Value!.Status, "payment attempt is pending");
+        var paid = await checkout.SimulatePaymentAsync(pending.Value.Id, pending.Value.PaymentAttemptId!, DemoPaymentOutcome.Succeed);
+        Equal(true, paid.Succeeded, "demo successful payment");
+        Equal(DemoOrderStatus.Paid, paid.Value!.Status, "paid order status");
+        Equal(1, checkout.Purchases.Count, "successful payment records one local purchase");
+        var repeated = await checkout.SimulatePaymentAsync(paid.Value.Id, paid.Value.PaymentAttemptId!, DemoPaymentOutcome.Succeed);
+        Equal(true, repeated.Succeeded, "payment completion is idempotent");
+        Equal(1, checkout.Purchases.Count, "idempotent completion does not duplicate purchase");
+        Equal(false, checkout.CreateOrder("pass-season-1").Succeeded, "purchased product cannot be ordered twice");
+
+        var failedOrder = checkout.CreateOrder("priv-vip").Value!;
+        var failedAttempt = await checkout.BeginPaymentAsync(failedOrder.Id, "card");
+        var failed = await checkout.SimulatePaymentAsync(failedOrder.Id, failedAttempt.Value!.PaymentAttemptId!, DemoPaymentOutcome.Fail);
+        Equal(DemoOrderStatus.Failed, failed.Value!.Status, "failed payment status");
+        var retry = await checkout.RetryAsync(failedOrder.Id, "sbp");
+        Equal(true, retry.Succeeded, "failed order can retry");
+        Equal(false, string.Equals(failedAttempt.Value.PaymentAttemptId, retry.Value!.PaymentAttemptId, StringComparison.Ordinal),
+            "retry receives a unique payment attempt id");
+        Equal(2, repository.Saved!.Attempts.Count, "each provider attempt is persisted");
+    }
+
     private sealed class MemoryDemoLedgerRepository : IDemoLedgerRepository
     {
         public DemoLedger? Saved { get; private set; }
@@ -610,6 +657,7 @@ internal static class Program
         TestFeatureViewModelState();
         TestDemoLedger();
         TestDemoLedgerPersistence();
+        TestDemoCommerceLifecycle().GetAwaiter().GetResult();
 
         // Verify the new application foundation can be composed without WPF views.
         var viewModel = new TestViewModel();
