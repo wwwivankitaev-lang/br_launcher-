@@ -20,6 +20,14 @@ public static class ResponsiveMetrics
             extent * ParallaxTravelFraction * ParallaxStrength;
     }
 
+    public static double GetScrollTarget(double currentOffset, double delta, double scrollableHeight)
+    {
+        if (!double.IsFinite(currentOffset) || !double.IsFinite(delta) ||
+            !double.IsFinite(scrollableHeight) || scrollableHeight <= 0)
+            return 0;
+        return Math.Clamp(currentOffset - delta, 0, scrollableHeight);
+    }
+
     public static bool ShouldStackColumns(double width) => width < ColumnStackBreakpoint;
 
     public static int GetGridColumns(double width, int wideColumns, int compactColumns, int narrowColumns)
