@@ -112,8 +112,16 @@ public sealed partial class ProfilePageViewModel : FeaturePageViewModel
     }
 }
 
-public sealed class AccountPageViewModel : FeaturePageViewModel
+public sealed partial class AccountPageViewModel : FeaturePageViewModel
 {
+    public static IReadOnlyList<string> Sections { get; } = ["Аккаунт", "Безопасность", "Активность"];
+    [ObservableProperty] private string selectedSection = "Аккаунт";
+
+    public void SelectSection(string section)
+    {
+        if (Sections.Contains(section, StringComparer.Ordinal))
+            SelectedSection = section;
+    }
 }
 
 public sealed class AboutPageViewModel : FeaturePageViewModel
