@@ -14,6 +14,7 @@ public sealed class ProfilePageView : UserControl
     private readonly LauncherPageContext context;
     private readonly ProfilePageViewModel viewModel;
     private readonly IDemoLedgerService ledger;
+    private readonly System.Collections.Generic.Dictionary<string, TextBlock> accountStatusLabels = new(StringComparer.Ordinal);
 
     public ProfilePageView(
         LauncherPageContext context,
@@ -41,6 +42,15 @@ public sealed class ProfilePageView : UserControl
         => context.Button(text, action, compact);
     private Grid TwoColumns(double left = 1, double right = 1) => context.TwoColumns(left, right);
     private UniformGrid ResponsiveGrid(int wide, int compact = 2, int narrow = 1) => context.ResponsiveGrid(wide, compact, narrow);
+
+    public void RefreshAccountState()
+    {
+        var account = ledger.Current.Account;
+        accountStatusLabels["Пароль"].Text = account.PasswordChangedAt is null ? "Не менялся" : "Изменён";
+        accountStatusLabels["Электронная почта"].Text = account.EmailVerified ? "Подтверждена" : "Не подтверждена";
+        accountStatusLabels["Телефон"].Text = account.PhoneVerified ? "Подтверждён" : "Не подтверждён";
+        accountStatusLabels["Двухфакторная аутентификация"].Text = account.TwoFactorEnabled ? "Включена" : "Выключена";
+    }
 
     private UIElement Build(FrameworkElement preview, FrameworkElement controls)
     {
@@ -83,6 +93,7 @@ public sealed class ProfilePageView : UserControl
             var state = T(item.Item3, 9, true,
                 item.Item3 == "Настроено" ? "#FF69D889" : "#FFB8ADB5");
             state.VerticalAlignment = VerticalAlignment.Center;
+            accountStatusLabels[item.Item1] = state;
             Grid.SetColumn(state, 1);
             rowContent.Children.Add(state);
 
