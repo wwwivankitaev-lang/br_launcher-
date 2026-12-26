@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Text.Json;
 using BloodrusherLauncher;
+using BloodrusherLauncher.Editor;
 using Bloodrusher.Application.Abstractions;
 using Bloodrusher.Application.Characters;
 using Bloodrusher.Application.Settings;
