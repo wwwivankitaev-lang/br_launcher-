@@ -52,10 +52,10 @@ public sealed class AboutPageView : UserControl
         report.Tag = "FillRemainingSpace";
         report.Children.Add(context.CreateStack(
             context.Text("⚙  Нашли баг? Помогите проекту!", 17, true, "#FFFFEDEF", false, 1.4),
-            context.Text("Опишите проблему. Обращение сохранится в локальном списке поддержки этого демо-профиля.", 9, false, "#FFE0D3D8", false, 1.4),
-            context.Text("Локальная поддержка", 18, true, "#FFFFD05A", false, 1.4),
-            context.Text("Без отправки на сервер и без игровой награды", 8, false, "#FFB8ADB5", false, 1.4)));
-        var reportButton = context.Button("Открыть форму  →", (_, _) => { }, false);
+            context.Text("Опишите проблему по шагам, укажите ожидаемый и фактический результат и при необходимости приложите скриншоты или логи.", 9, false, "#FFE0D3D8", false, 1.4),
+            context.Text("Локальная поддержка · обращений: " + ledger.Current.SupportTickets.Count, 12, true, "#FFFFD05A", false, 1.4),
+            context.Text("Данные сохраняются на устройстве и не отправляются на сервер", 8, false, "#FFB8ADB5", false, 1.4)));
+        var reportButton = context.Button("Открыть форму  →", (_, _) => context.OpenSupportReport(), false);
         reportButton.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(reportButton, 1);
         report.Children.Add(reportButton);
@@ -63,26 +63,6 @@ public sealed class AboutPageView : UserControl
             context.Brush("#FFE33D48"), context.Brush("#FFE33D48"), true);
         reportCard.Background = context.Brush("#FF35131D");
         page.Children.Add(reportCard);
-
-        var reportForm = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 8, 0, 0) };
-        reportForm.Children.Add(context.Text("Демо-отчёт об ошибке", 15, true, "#FFF3EEF0", false, 1.4));
-        var reportDescription = new TextBox
-        {
-            AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 84,
-            Background = context.Brush("#FF211820"), Foreground = System.Windows.Media.Brushes.White,
-            BorderBrush = context.LineBrush(), BorderThickness = new Thickness(1), Padding = new Thickness(9),
-            Margin = new Thickness(0, 7, 0, 7), VerticalScrollBarVisibility = ScrollBarVisibility.Auto
-        };
-        reportForm.Children.Add(reportDescription);
-        reportForm.Children.Add(context.Button("Сохранить локально", (_, _) =>
-        {
-            var result = ledger.CreateSupportTicket("Техническая проблема", reportDescription.Text, null);
-            context.Notify(result.Message);
-            if (result.Succeeded) reportDescription.Clear();
-        }, false));
-        reportButton.Click += (_, _) => reportForm.Visibility =
-            reportForm.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
-        page.Children.Add(context.Card(reportForm, new Thickness(12), false, null, null, false));
 
         var bottom = context.TwoColumns(1, 1);
         bottom.Tag = "FillRemainingSpace";
