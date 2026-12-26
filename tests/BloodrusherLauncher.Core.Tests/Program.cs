@@ -635,6 +635,9 @@ internal static class Program
         Equal(false, string.Equals(failedAttempt.Value.PaymentAttemptId, retry.Value!.PaymentAttemptId, StringComparison.Ordinal),
             "retry receives a unique payment attempt id");
         Equal(3, repository.Saved!.Attempts.Count, "each provider attempt is persisted");
+        var restartedOrders = new DemoOrderService(repository, catalog, purchases, TimeProvider.System);
+        Equal(DemoOrderStatus.Failed, restartedOrders.Current.Orders.First(x => x.Id == failedOrder.Id).Status,
+            "in-flight local demo order is recovered after app restart");
     }
 
     private sealed class MemoryDemoLedgerRepository : IDemoLedgerRepository
