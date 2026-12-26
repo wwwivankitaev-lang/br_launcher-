@@ -23,6 +23,7 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="SkiaSharp.NativeAssets.Win32" />
+    <PackageReference Include="QRCoder" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\EditorLayout\**\*" />
