@@ -603,9 +603,10 @@ internal static class Program
         var repository = new MemoryDemoCommerceRepository();
         var catalog = new DemoProductCatalog();
         var purchases = new DemoPurchaseService();
-        var orders = new DemoOrderService(repository, catalog, purchases, TimeProvider.System);
+        var ledger = new DemoLedgerService(new MemoryDemoLedgerRepository(), TimeProvider.System);
+        var orders = new DemoOrderService(repository, catalog, purchases, ledger, TimeProvider.System);
         var provider = new DemoPaymentProvider(TimeProvider.System, new DemoPaymentConfiguration());
-        var checkout = new DemoCheckoutService(catalog, orders, provider);
+        var checkout = new DemoCheckoutService(catalog, orders, provider, ledger);
 
         Equal("249 ₽", StorePrice.Format(catalog.Find("pass-season-1")!.AmountDueMinorUnits, "RUB"),
             "catalog stores battle pass in rubles");
@@ -626,16 +627,30 @@ internal static class Program
         Equal(1, checkout.Purchases.Count, "idempotent completion does not duplicate purchase");
         Equal(false, checkout.CreateOrder("pass-season-1").Succeeded, "purchased product cannot be ordered twice");
 
+        var balanceBeforeCoinOrder = checkout.BrBalance;
+        var coinOrder = checkout.CreateOrder("coins-500").Value!;
+        Equal(500, coinOrder.BrAmount, "coin order stores BR grant amount");
+        var coinAttempt = await checkout.BeginPaymentAsync(coinOrder.Id, "sbp");
+        var coinPaid = await checkout.SimulatePaymentAsync(coinOrder.Id, coinAttempt.Value!.PaymentAttemptId!, DemoPaymentOutcome.Succeed);
+        Equal(true, coinPaid.Succeeded, "coin package demo payment succeeds");
+        Equal(balanceBeforeCoinOrder + 500, checkout.BrBalance, "paid coin order credits BR");
+        var coinRepeated = await checkout.SimulatePaymentAsync(coinOrder.Id, coinAttempt.Value.PaymentAttemptId!, DemoPaymentOutcome.Succeed);
+        Equal(true, coinRepeated.Succeeded, "coin order completion is idempotent");
+        Equal(balanceBeforeCoinOrder + 500, checkout.BrBalance, "repeated coin completion does not duplicate BR");
+        Equal(500, checkout.FindOrder(coinOrder.Id)!.BrAmount, "coin grant is kept in order history");
+
         var failedOrder = checkout.CreateOrder("priv-vip").Value!;
         var failedAttempt = await checkout.BeginPaymentAsync(failedOrder.Id, "card");
+        var balanceBeforeFailedOrder = checkout.BrBalance;
         var failed = await checkout.SimulatePaymentAsync(failedOrder.Id, failedAttempt.Value!.PaymentAttemptId!, DemoPaymentOutcome.Fail);
         Equal(DemoOrderStatus.Failed, failed.Value!.Status, "failed payment status");
+        Equal(balanceBeforeFailedOrder, checkout.BrBalance, "failed payment does not change BR balance");
         var retry = await checkout.RetryAsync(failedOrder.Id, "sbp");
         Equal(true, retry.Succeeded, "failed order can retry");
         Equal(false, string.Equals(failedAttempt.Value.PaymentAttemptId, retry.Value!.PaymentAttemptId, StringComparison.Ordinal),
             "retry receives a unique payment attempt id");
         Equal(3, repository.Saved!.Attempts.Count, "each provider attempt is persisted");
-        var restartedOrders = new DemoOrderService(repository, catalog, purchases, TimeProvider.System);
+        var restartedOrders = new DemoOrderService(repository, catalog, purchases, ledger, TimeProvider.System);
         Equal(DemoOrderStatus.Failed, restartedOrders.Current.Orders.First(x => x.Id == failedOrder.Id).Status,
             "in-flight local demo order is recovered after app restart");
     }
@@ -660,6 +675,14 @@ internal static class Program
         TestFeatureViewModelState();
         TestDemoLedger();
         TestDemoLedgerPersistence();
+        Equal(true, DemoCardValidator.IsValidCardNumber("9999 0000 0000 0004"), "accept synthetic demo card number");
+        Equal(false, DemoCardValidator.IsValidCardNumber("4242 4242 4242 4242"), "reject real-network card prefix");
+        Equal(true, DemoCardValidator.IsValidCardholderName("IVAN TEST"), "accept latin cardholder name");
+        Equal(false, DemoCardValidator.IsValidCardholderName("ИВАН ТЕСТ"), "reject non-latin cardholder name");
+        Equal(true, DemoCardValidator.IsValidExpiry("12/30"), "accept non-expired card");
+        Equal(false, DemoCardValidator.IsValidExpiry("13/30"), "reject invalid expiry month");
+        Equal(true, DemoCardValidator.IsValidCvv("123"), "accept demo CVV shape");
+        Equal(false, DemoCardValidator.IsValidCvv("12x"), "reject non-digit CVV");
         TestDemoCommerceLifecycle().GetAwaiter().GetResult();
 
         // Verify the new application foundation can be composed without WPF views.
