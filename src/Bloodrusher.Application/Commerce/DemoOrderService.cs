@@ -89,7 +89,8 @@ public sealed class DemoOrderService : IDemoOrderService
             var order = new DemoOrder("BR-" + now.ToString("yyyyMMdd") + "-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(),
                 "demo-player", product.Id, product.Name, product.Category, product.ImageKey,
                 product.AmountDueMinorUnits, product.CurrencyCode, null, now, null, now + OrderLifetime,
-                DemoOrderStatus.Created, null, null, product.BrAmount);
+                DemoOrderStatus.Created, null, null, product.BrAmount,
+                product.BrAmount is null ? null : ledgerService.Current.Balance);
             return Commit(state with { Orders = new[] { order }.Concat(state.Orders).Take(1000).ToArray() },
                 "Заказ создан.", order);
         }
