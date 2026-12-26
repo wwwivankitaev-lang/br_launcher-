@@ -101,6 +101,62 @@ internal static class Program
         Equal(true, profile.ExitTokenWasCancelled, "profile cancellation signalled");
     }
 
+    private sealed class BlockingLifecycleProbe : IPageLifecycle
+    {
+        public TaskCompletionSource Started { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task OnNavigatedToAsync(CancellationToken cancellationToken)
+        {
+            Started.TrySetResult();
+            return Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+
+        public Task OnNavigatedFromAsync(CancellationToken cancellationToken)
+            => Task.CompletedTask;
+    }
+
+    private static async Task TestPageLifecycleCancelsInFlightActivation()
+    {
+        var coordinator = new PageLifecycleCoordinator();
+        var blockingPage = new BlockingLifecycleProbe();
+        var pendingNavigation = coordinator.NavigateAsync(blockingPage);
+        await blockingPage.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var nextPage = new LifecycleProbe();
+        var nextNavigation = coordinator.NavigateAsync(nextPage);
+        try
+        {
+            await pendingNavigation;
+            throw new InvalidOperationException("Superseded page activation should be cancelled.");
+        }
+        catch (OperationCanceledException)
+        {
+            // Expected: the newer route cancels the activation before waiting
+            // for the transition gate.
+        }
+
+        Equal(true, await nextNavigation, "newer navigation completes after cancelling activation");
+        await coordinator.DisposeAsync();
+
+        var disposingCoordinator = new PageLifecycleCoordinator();
+        var disposingPage = new BlockingLifecycleProbe();
+        var pendingDisposeNavigation = disposingCoordinator.NavigateAsync(disposingPage);
+        await disposingPage.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var disposal = disposingCoordinator.DisposeAsync();
+        try
+        {
+            await pendingDisposeNavigation;
+            throw new InvalidOperationException("Shutdown should cancel page activation.");
+        }
+        catch (OperationCanceledException)
+        {
+            // Expected: disposal cancels activation before acquiring the gate.
+        }
+        await disposal;
+    }
+
     private static void TestPageViewCacheOwnership()
     {
         var cache = new PageViewCache<UserControl>();
@@ -409,6 +465,7 @@ internal static class Program
     {
         TestArchitectureBoundaries();
         TestPageLifecycleCoordinator().GetAwaiter().GetResult();
+        TestPageLifecycleCancelsInFlightActivation().GetAwaiter().GetResult();
         TestPageViewCacheOwnership();
         TestFeatureViewModelState();
 

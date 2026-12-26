@@ -1,8 +1,8 @@
 namespace Bloodrusher.Application.Navigation;
 
 /// <summary>
-/// Serializes page transitions, cancels the previous page lifetime, and
-/// prevents stale queued navigation requests from activating an old page.
+/// Serializes page transitions, cancels in-flight page lifetimes as soon as a
+/// newer route or shutdown supersedes them, and prevents stale requests from activation.
 /// </summary>
 public sealed class PageLifecycleCoordinator
 {
@@ -16,6 +16,9 @@ public sealed class PageLifecycleCoordinator
     {
         ArgumentNullException.ThrowIfNull(nextPage);
         var request = Interlocked.Increment(ref requestVersion);
+        if (!ReferenceEquals(Volatile.Read(ref activePage), nextPage))
+            CancelLifetime(Volatile.Read(ref activeLifetime));
+
         await transitionGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -27,7 +30,7 @@ public sealed class PageLifecycleCoordinator
             var previousLifetime = activeLifetime;
             activePage = null;
             activeLifetime = null;
-            previousLifetime?.Cancel();
+            CancelLifetime(previousLifetime);
 
             if (previousPage is not null)
             {
@@ -65,9 +68,19 @@ public sealed class PageLifecycleCoordinator
         finally { transitionGate.Release(); }
     }
 
+    private static void CancelLifetime(CancellationTokenSource? lifetime)
+    {
+        if (lifetime is null)
+            return;
+
+        try { lifetime.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
+
     public async Task DisposeAsync()
     {
         Interlocked.Increment(ref requestVersion);
+        CancelLifetime(Volatile.Read(ref activeLifetime));
         await transitionGate.WaitAsync().ConfigureAwait(false);
         try
         {
@@ -77,7 +90,7 @@ public sealed class PageLifecycleCoordinator
             var previousLifetime = activeLifetime;
             activePage = null;
             activeLifetime = null;
-            previousLifetime?.Cancel();
+            CancelLifetime(previousLifetime);
 
             if (previousPage is not null)
             {
