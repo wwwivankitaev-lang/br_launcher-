@@ -158,6 +158,40 @@ internal static class Program
         await disposal;
     }
 
+    private static byte[] CreatePngHeader(uint width, uint height)
+    {
+        var header = new byte[24];
+        new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }.CopyTo(header, 0);
+        header[11] = 13;
+        header[12] = (byte)'I';
+        header[13] = (byte)'H';
+        header[14] = (byte)'D';
+        header[15] = (byte)'R';
+        for (var index = 0; index < 4; index++)
+        {
+            header[16 + index] = (byte)(width >> (24 - 8 * index));
+            header[20 + index] = (byte)(height >> (24 - 8 * index));
+        }
+        return header;
+    }
+
+    private static void TestMinecraftSkinHeaderValidation()
+    {
+        using var valid = new MemoryStream(CreatePngHeader(64, 64));
+        MinecraftSkinPngValidator.ValidateHeader(valid);
+        Equal(0L, valid.Position, "skin header validator restores stream position");
+
+        using var invalidSize = new MemoryStream(CreatePngHeader(4096, 4096));
+        Throws<InvalidDataException>(
+            () => MinecraftSkinPngValidator.ValidateHeader(invalidSize),
+            "reject oversized skin dimensions before decode");
+
+        using var invalidSignature = new MemoryStream(new byte[24]);
+        Throws<InvalidDataException>(
+            () => MinecraftSkinPngValidator.ValidateHeader(invalidSignature),
+            "reject non-PNG skin before decode");
+    }
+
     private static void TestEditorImagePathsStayInsideAssetDirectory()
     {
         var store = new EditorConfigurationStore();
@@ -478,6 +512,7 @@ internal static class Program
         TestPageLifecycleCoordinator().GetAwaiter().GetResult();
         TestPageLifecycleCancelsInFlightActivation().GetAwaiter().GetResult();
         TestEditorImagePathsStayInsideAssetDirectory();
+        TestMinecraftSkinHeaderValidation();
         TestPageViewCacheOwnership();
         TestFeatureViewModelState();
 

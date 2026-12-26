@@ -939,9 +939,9 @@ public partial class CharacterSelectorView : UserControl
         BitmapSource skin = LoadSkinBitmap(defaultSkinBase64);
         if (skinPath is not null && File.Exists(skinPath))
         {
-            try { skin = LoadLocalSkin(skinPath); }
+            try { skin = MinecraftSkinImageLoader.LoadLocalSkin(skinPath); }
             catch (Exception exception) when (
-                exception is IOException or UnauthorizedAccessException or InvalidDataException)
+                exception is IOException or UnauthorizedAccessException or InvalidDataException or FileFormatException)
             {
                 // Keep the default Steve head if the cached skin is damaged.
             }
@@ -971,30 +971,6 @@ public partial class CharacterSelectorView : UserControl
         return image;
     }
 
-    private static BitmapSource LoadLocalSkin(string path)
-    {
-        using (var file = File.OpenRead(path))
-        {
-            var signature = new byte[8];
-            var read = file.Read(signature, 0, signature.Length);
-            var expected = new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 };
-            if (read != expected.Length || !signature.SequenceEqual(expected))
-                throw new InvalidDataException("Файл должен быть изображением PNG.");
-        }
-
-        var bitmap = new BitmapImage();
-        bitmap.BeginInit();
-        bitmap.CacheOption = BitmapCacheOption.OnLoad;
-        bitmap.CreateOptions = BitmapCreateOptions.PreservePixelFormat;
-        bitmap.UriSource = new Uri(path, UriKind.Absolute);
-        bitmap.EndInit();
-        bitmap.Freeze();
-
-        if (bitmap.PixelWidth != 64 || bitmap.PixelHeight != 64)
-            throw new InvalidDataException("Скин Minecraft Java должен иметь размер 64×64 пикселя.");
-
-        return bitmap;
-    }
 
     private static BitmapSource CreateCrispHead(BitmapSource skin)
     {
