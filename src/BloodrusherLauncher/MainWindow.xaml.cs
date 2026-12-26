@@ -11,6 +11,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using Bloodrusher.Application.Characters;
+using Bloodrusher.Application.Demo;
 using Bloodrusher.Application.Features;
 using Bloodrusher.Application.Navigation;
 using Bloodrusher.Application.Settings;
@@ -54,6 +55,7 @@ public partial class MainWindow : Window
     private Brush line = Brush("#FF4B3038");
     private Color interactionColor = Color.FromRgb(255, 41, 72);
     private readonly ICharacterService characterService;
+    private readonly IDemoLedgerService demoLedgerService;
     private readonly ILauncherSettingsService settingsService;
     private readonly LauncherSettingsViewModel settingsViewModel;
     private readonly LauncherPageContext pageContext;
@@ -69,10 +71,12 @@ public partial class MainWindow : Window
 
     public MainWindow(
         ICharacterService characterService,
+        IDemoLedgerService demoLedgerService,
         ILauncherSettingsService settingsService,
         LauncherSettingsViewModel settingsViewModel)
     {
         this.characterService = characterService ?? throw new ArgumentNullException(nameof(characterService));
+        this.demoLedgerService = demoLedgerService ?? throw new ArgumentNullException(nameof(demoLedgerService));
         this.settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
         this.settingsViewModel = settingsViewModel ?? throw new ArgumentNullException(nameof(settingsViewModel));
         homePageViewModel = new HomePageViewModel(this.characterService);
