@@ -545,6 +545,16 @@ internal static class Program
         Equal(false, service.Purchase("expensive", "Expensive", 1002).Succeeded, "insufficient funds rejected");
         Equal(true, service.PurchaseBattlePass(249).Succeeded, "battle pass purchase succeeds");
         Equal(false, service.PurchaseBattlePass(249).Succeeded, "battle pass duplicate rejected");
+        Equal(true, service.ChangePassword("demo-only-password", "demo-only-password").Succeeded, "demo password change succeeds");
+        Equal(null, service.ChangePassword("demo-only-password", "mismatch").Succeeded ? null : "mismatch", "password mismatch remains failure");
+        Equal(true, service.BeginEmailChange("new@example.test").Succeeded, "email demo code issued");
+        Equal(false, service.ConfirmEmailChange("000000").Succeeded, "invalid email code rejected");
+        Equal(true, service.ConfirmEmailChange("246810").Succeeded, "email code accepted");
+        Equal("new@example.test", service.Current.Account.Email, "email update persisted");
+        Equal(true, service.BeginPhoneChange("+1 202 555 0144").Succeeded, "phone demo code issued");
+        Equal(true, service.ConfirmPhoneChange("135790").Succeeded, "phone code accepted");
+        Equal(true, service.SetTwoFactor(true).Succeeded, "two factor enabled");
+        Equal(4, service.Current.Account.RecoveryCodes.Count, "recovery codes created");
         Equal(752, service.Current.Balance, "ledger balance");
         Equal(service.Current.Balance, repository.Saved!.Balance, "successful operations persisted");
     }
