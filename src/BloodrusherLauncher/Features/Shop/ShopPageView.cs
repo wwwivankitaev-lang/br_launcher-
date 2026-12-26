@@ -547,7 +547,15 @@ private Border CreateShopProductCard(string name, string description, int price,
         actions.ColumnDefinitions.Add(new ColumnDefinition());
         actions.ColumnDefinitions.Add(new ColumnDefinition());
         var details = B("Подробнее", (s,e) => OpenDetails(name, description + ". Демонстрационная карточка товара.", "product-detail:" + name));
-        var buy = B("Купить", (s,e) => RunLedger(() => ledger.Purchase(name, name, price)));
+        var buy = B("Купить", (s,e) =>
+        {
+            if (description == "Игровая валюта")
+            {
+                var coins = int.Parse(name.Replace(" BR", "").Replace(" ", ""));
+                RunLedger(() => ledger.BuyCoinPack(name, coins, price));
+            }
+            else RunLedger(() => ledger.Purchase(name, name, price));
+        });
         details.Margin = new Thickness(0, 0, 4, 0);
         buy.Margin = new Thickness(4, 0, 0, 0);
         details.HorizontalAlignment = HorizontalAlignment.Stretch;
