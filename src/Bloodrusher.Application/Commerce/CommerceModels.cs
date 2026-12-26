@@ -18,7 +18,8 @@ public sealed record StoreProduct(
     string CurrencyCode,
     bool IsAvailable,
     string? Duration,
-    string? UsageNotice)
+    string? UsageNotice,
+    long? BrAmount = null)
 {
     public long AmountDueMinorUnits => checked(PriceMinorUnits - DiscountMinorUnits);
 }
@@ -71,7 +72,8 @@ public sealed record DemoOrder(
     DateTimeOffset ExpiresAt,
     DemoOrderStatus Status,
     string? PaymentAttemptId,
-    string? FailureReason);
+    string? FailureReason,
+    long? BrAmount = null);
 
 public sealed record DemoPurchase(
     string Id,
@@ -83,7 +85,8 @@ public sealed record DemoPurchase(
     long AmountMinorUnits,
     string CurrencyCode,
     DateTimeOffset PurchasedAt,
-    string Status);
+    string Status,
+    long? BrAmount = null);
 
 public sealed record DemoCommerceSnapshot
 {
@@ -166,6 +169,8 @@ public interface IDemoCheckoutService
     IReadOnlyList<PaymentMethodOption> PaymentMethods { get; }
     IReadOnlyList<DemoOrder> Orders { get; }
     IReadOnlyList<DemoPurchase> Purchases { get; }
+    IReadOnlyList<DemoPaymentAttempt> Attempts { get; }
+    int BrBalance { get; }
     StoreProduct? FindProduct(string productId);
     DemoOrder? FindOrder(string orderId);
     bool IsPurchased(string productId);
