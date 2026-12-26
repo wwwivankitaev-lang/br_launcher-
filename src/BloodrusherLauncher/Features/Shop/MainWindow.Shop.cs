@@ -14,6 +14,7 @@ public partial class MainWindow
             Owner = this
         };
         window.ShowDialog();
+        RefreshShopAccountBalance();
     }
 
     private void OpenOrderHistory()
@@ -23,5 +24,19 @@ public partial class MainWindow
             Owner = this
         };
         window.ShowDialog();
+        RefreshShopAccountBalance();
     }
+
+    private void OpenCoinTopUp()
+    {
+        var window = new OrderCheckoutWindow(pageContext, demoCheckoutService, this, showCoinPackages: true)
+        {
+            Owner = this
+        };
+        window.ShowDialog();
+        RefreshShopAccountBalance();
+    }
+
+    private void RefreshShopAccountBalance()
+        => PageContent.Children.OfType<ShopPageView>().FirstOrDefault()?.RefreshAccountBalance();
 }
