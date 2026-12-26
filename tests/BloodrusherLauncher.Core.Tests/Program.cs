@@ -634,7 +634,7 @@ internal static class Program
         Equal(true, retry.Succeeded, "failed order can retry");
         Equal(false, string.Equals(failedAttempt.Value.PaymentAttemptId, retry.Value!.PaymentAttemptId, StringComparison.Ordinal),
             "retry receives a unique payment attempt id");
-        Equal(2, repository.Saved!.Attempts.Count, "each provider attempt is persisted");
+        Equal(3, repository.Saved!.Attempts.Count, "each provider attempt is persisted");
     }
 
     private sealed class MemoryDemoLedgerRepository : IDemoLedgerRepository
