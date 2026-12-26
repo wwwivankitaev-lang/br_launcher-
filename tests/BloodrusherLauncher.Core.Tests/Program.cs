@@ -16,6 +16,7 @@ using Bloodrusher.Application.Settings;
 using Bloodrusher.Core.Characters;
 using Bloodrusher.Infrastructure.Storage;
 using Bloodrusher.Application.Common;
+using Bloodrusher.Application.Demo;
 using Bloodrusher.Application.Features;
 using Bloodrusher.Application.Navigation;
 using Bloodrusher.Infrastructure;
@@ -529,6 +530,30 @@ internal static class Program
         Equal(false, profile.IsDropdownOpen, "resetting home does not change profile");
     }
 
+    private static void TestDemoLedger()
+    {
+        var repository = new MemoryDemoLedgerRepository();
+        var service = new DemoLedgerService(repository, TimeProvider.System);
+        Equal(500, service.Current.Balance, "demo ledger default balance");
+        Equal(true, service.TopUp(200).Succeeded, "demo top up succeeds");
+        Equal(true, service.ApplyPromoCode(" brwelcome ").Succeeded, "promo succeeds");
+        Equal(false, service.ApplyPromoCode("BRWELCOME").Succeeded, "promo is single-use");
+        Equal(true, service.Purchase("skin-1", "Skin", 300).Succeeded, "purchase succeeds");
+        Equal(false, service.Purchase("skin-1", "Skin", 300).Succeeded, "duplicate purchase rejected");
+        Equal(false, service.Purchase("expensive", "Expensive", 651).Succeeded, "insufficient funds rejected");
+        Equal(true, service.PurchaseBattlePass(249).Succeeded, "battle pass purchase succeeds");
+        Equal(false, service.PurchaseBattlePass(249).Succeeded, "battle pass duplicate rejected");
+        Equal(401, service.Current.Balance, "ledger balance");
+        Equal(service.Current.Balance, repository.Saved!.Balance, "successful operations persisted");
+    }
+
+    private sealed class MemoryDemoLedgerRepository : IDemoLedgerRepository
+    {
+        public DemoLedger? Saved { get; private set; }
+        public DemoLedger Load() => Saved ?? DemoLedger.Default;
+        public void Save(DemoLedger ledger) => Saved = ledger;
+    }
+
     [STAThread]
     private static void Main()
     {
@@ -540,6 +565,7 @@ internal static class Program
         TestMinecraftSkinHeaderValidation();
         TestPageViewCacheOwnership();
         TestFeatureViewModelState();
+        TestDemoLedger();
 
         // Verify the new application foundation can be composed without WPF views.
         var viewModel = new TestViewModel();
