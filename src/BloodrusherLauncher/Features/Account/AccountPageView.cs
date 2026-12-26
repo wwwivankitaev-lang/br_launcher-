@@ -106,8 +106,26 @@ public sealed class AccountPageView : UserControl
         root.Children.Add(Card(security));
 
         var notifications = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
-        notifications.Children.Add(T("Уведомления", 16, true));
-        notifications.Children.Add(B("Отметить все прочитанными", (_, _) => SetStatus(ledger.MarkAllNotificationsRead().Message)));
+        var notificationRows = new System.Collections.Generic.List<(string Id, UIElement Element)>();
+        var unreadOnly = false;
+        notifications.Children.Add(T("Уведомления · непрочитанных: " + ledger.Current.Notifications.Count(x => !x.IsRead), 16, true));
+        void ApplyNotificationFilter()
+        {
+            foreach (var row in notificationRows)
+            {
+                var current = ledger.Current.Notifications.FirstOrDefault(x => x.Id == row.Id);
+                row.Element.Visibility = !unreadOnly || current is { IsRead: false } ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+        var notificationActions = new StackPanel { Orientation = Orientation.Horizontal };
+        notificationActions.Children.Add(B("Все", (_, _) => { unreadOnly = false; ApplyNotificationFilter(); }));
+        notificationActions.Children.Add(B("Непрочитанные", (_, _) => { unreadOnly = true; ApplyNotificationFilter(); }));
+        notificationActions.Children.Add(B("Отметить все прочитанными", (_, _) =>
+        {
+            SetStatus(ledger.MarkAllNotificationsRead().Message);
+            ApplyNotificationFilter();
+        }));
+        notifications.Children.Add(notificationActions);
         foreach (var item in ledger.Current.Notifications.OrderByDescending(x => x.CreatedAt).Take(20))
         {
             var row = new StackPanel { Margin = new Thickness(0, 5, 0, 5) };
@@ -118,7 +136,9 @@ public sealed class AccountPageView : UserControl
                 context.ShowModal(item.Title, item.Body);
                 if (!item.IsRead) SetStatus(ledger.MarkNotificationRead(item.Id).Message);
             }));
-            notifications.Children.Add(Card(row));
+            var card = Card(row);
+            notificationRows.Add((item.Id, card));
+            notifications.Children.Add(card);
         }
         root.Children.Add(Card(notifications));
 
