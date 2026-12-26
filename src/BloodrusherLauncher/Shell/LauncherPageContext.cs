@@ -40,6 +40,8 @@ public sealed class LauncherPageContext
     public required Action<string, string, string?> OpenDetails { get; init; }
     public required Action<string> Notify { get; init; }
     public required Action<string> Navigate { get; init; }
+    public required Action<string> OpenCheckout { get; init; }
+    public required Action OpenOrderHistory { get; init; }
     public required Action<string, string> ShowModal { get; init; }
     public required Action RefreshPageLayout { get; init; }
     /// <summary>
