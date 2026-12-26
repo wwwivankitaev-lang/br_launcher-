@@ -130,6 +130,7 @@ public sealed class ShopPageView : UserControl
             T("Баланс демонстрационный", 8, false, "#FFB8ADB5"),
             B("＋ Демо-пополнение +250 BR", (s,e) => RunLedger(() => ledger.TopUp(250))),
             B("История операций", (s,e) => ShowTransactionHistory()),
+            B("Аккаунт и безопасность", (s,e) => context.Navigate("Аккаунт")),
             new Border { Height = 1, Background = line, Margin = new Thickness(0, 7, 0, 7) },
             T("ПРОМОКОД", 10, true, "#FFE05A64"),
             T("Введите промокод для активации", 9, false, "#FFB8ADB5"),
