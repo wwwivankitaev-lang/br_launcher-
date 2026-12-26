@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -410,9 +411,23 @@ public sealed class AccountPageView : UserControl
             var row = new Grid { Margin = new Thickness(0, 2, 0, 2) };
             row.ColumnDefinitions.Add(new ColumnDefinition());
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.Children.Add(T(Path.GetFileName(path), 9, false, "#FFB8ADB5"));
+            var preview = B("Просмотр", (_, _) =>
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+                }
+                catch (Exception ex)
+                {
+                    SetStatus("Не удалось открыть вложение: " + ex.Message);
+                }
+            });
+            Grid.SetColumn(preview, 1);
+            row.Children.Add(preview);
             var remove = B("Убрать", (_, _) => { attachmentPaths.Remove(path); RefreshAttachmentList(); });
-            Grid.SetColumn(remove, 1);
+            Grid.SetColumn(remove, 2);
             row.Children.Add(remove);
             attachmentList.Children.Add(row);
         }
