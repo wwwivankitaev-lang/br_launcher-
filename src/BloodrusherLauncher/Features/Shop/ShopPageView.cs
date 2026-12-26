@@ -133,7 +133,7 @@ public sealed class ShopPageView : UserControl
             B("Аккаунт и безопасность", (s,e) => context.Navigate("Аккаунт")),
             new Border { Height = 1, Background = line, Margin = new Thickness(0, 7, 0, 7) },
             T("ПРОМОКОД", 10, true, "#FFE05A64"),
-            T("Введите промокод для активации", 9, false, "#FFB8ADB5"),
+            T("Демо: BRWELCOME (+250) · BLOOD100 (+100)", 9, false, "#FFB8ADB5"),
             promoRow);
         topRow.Children.Add(C(accountPanel, new Thickness(12)));
         Grid.SetColumn(topRow.Children[1], 1);
@@ -278,7 +278,7 @@ private Border CreateBattlePassBanner()
             T("ДОСТУП К ПРЕМИУМУ", 9, true, "#FFE05A64"),
             T("Боевой пропуск", 18, true),
             T("Открой дополнительную линейку наград сезона.", 10, false, "#FFD0AEB7"),
-            T("249 ₽", 25, true));
+            T("249 BR", 25, true));
         purchaseStack.VerticalAlignment = VerticalAlignment.Center;
         var purchaseButton = B("Купить пропуск", (s,e) =>
             ToastMsg("Покупка боевого пропуска за 249 ₽ пока не подключена."));
@@ -550,7 +550,9 @@ private Border CreateShopProductCard(string name, string description, int price,
         var details = B("Подробнее", (s,e) => OpenDetails(name, description + ". Демонстрационная карточка товара.", "product-detail:" + name));
         var buy = B("Купить", (s,e) =>
         {
-            if (description == "Игровая валюта")
+            if (name == "BATTLE PASS")
+                RunLedger(() => ledger.PurchaseBattlePass(price));
+            else if (description == "Игровая валюта")
             {
                 var coins = int.Parse(name.Replace(" BR", "").Replace(" ", ""));
                 RunLedger(() => ledger.BuyCoinPack(name, coins, price));
