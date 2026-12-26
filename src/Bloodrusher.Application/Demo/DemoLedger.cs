@@ -133,6 +133,12 @@ public interface IDemoLedgerRepository
     void Save(DemoLedger ledger);
 }
 
+public interface IDemoSupportAttachmentRepository
+{
+    IReadOnlyList<DemoSupportAttachment> Save(string ticketId, IReadOnlyList<string> sourceFiles);
+    void Delete(string ticketId);
+}
+
 public interface IDemoLedgerService
 {
     DemoLedger Current { get; }
@@ -152,6 +158,7 @@ public interface IDemoLedgerService
     DemoOperationResult MarkNotificationRead(string notificationId);
     DemoOperationResult MarkAllNotificationsRead();
     DemoOperationResult CreateSupportTicket(string category, string description, string? attachmentName);
+    DemoOperationResult CreateSupportTicket(DemoSupportTicketDraft draft, IReadOnlyList<string> attachmentSourcePaths);
     DemoOperationResult LogoutOtherSessions();
     DemoOperationResult RecordActivity(string description);
 }
@@ -160,13 +167,18 @@ public sealed class DemoLedgerService : IDemoLedgerService
 {
     private readonly IDemoLedgerRepository repository;
     private readonly TimeProvider timeProvider;
+    private readonly IDemoSupportAttachmentRepository? attachmentRepository;
     private readonly object gate = new();
     private DemoLedger current;
 
-    public DemoLedgerService(IDemoLedgerRepository repository, TimeProvider timeProvider)
+    public DemoLedgerService(
+        IDemoLedgerRepository repository,
+        TimeProvider timeProvider,
+        IDemoSupportAttachmentRepository? attachmentRepository = null)
     {
         this.repository = repository ?? throw new ArgumentNullException(nameof(repository));
         this.timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
+        this.attachmentRepository = attachmentRepository;
         try { current = repository.Load().Normalize(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException)
         {
@@ -385,17 +397,75 @@ public sealed class DemoLedgerService : IDemoLedgerService
 
     public DemoOperationResult CreateSupportTicket(string category, string description, string? attachmentName)
     {
+        var draft = new DemoSupportTicketDraft(
+            "Обращение в поддержку", category, description, [],
+            "", "", "Не указана", "Среднее",
+            new DemoSupportTechnicalInfo("unknown", "unknown", "unknown", "unknown", "unknown", timeProvider.GetUtcNow()));
+        var paths = string.IsNullOrWhiteSpace(attachmentName) ? Array.Empty<string>() : new[] { attachmentName };
+        return CreateSupportTicket(draft, paths);
+    }
+
+    public DemoOperationResult CreateSupportTicket(
+        DemoSupportTicketDraft draft,
+        IReadOnlyList<string> attachmentSourcePaths)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        ArgumentNullException.ThrowIfNull(attachmentSourcePaths);
         lock (gate)
         {
-            if (category != "Техническая проблема" && category != "Платёж/магазин" && category != "Аккаунт" && category != "Предложение")
+            var title = (draft.Title ?? string.Empty).Trim();
+            if (title.Length is < 3 or > 120)
+                return DemoOperationResult.Failure("Заголовок должен содержать от 3 до 120 символов.", current);
+            if (draft.Category is not ("Техническая проблема" or "Платёж/магазин" or "Аккаунт" or "Предложение"))
                 return DemoOperationResult.Failure("Выберите категорию обращения.", current);
-            var text = (description ?? string.Empty).Trim();
-            if (text.Length < 10 || text.Length > 4000)
-                return DemoOperationResult.Failure("Описание должно содержать от 10 до 4000 символов.", current);
-            var ticket = new DemoSupportTicket(Guid.NewGuid().ToString("N"), category, text,
-                string.IsNullOrWhiteSpace(attachmentName) ? null : Path.GetFileName(attachmentName.Trim()), "Открыто", timeProvider.GetUtcNow());
-            return Commit(current with { SupportTickets = new[] { ticket }.Concat(current.SupportTickets).Take(200).ToArray() },
-                "Демо-обращение создано: " + ticket.Id.Substring(0, 8));
+            var text = (draft.Description ?? string.Empty).Trim();
+            if (text.Length is < 10 or > 4000)
+                return DemoOperationResult.Failure("Подробное описание должно содержать от 10 до 4000 символов.", current);
+            var steps = (draft.ReproductionSteps ?? []).Select(x => (x ?? string.Empty).Trim())
+                .Where(x => x.Length > 0).Take(50).ToArray();
+            if (steps.Any(x => x.Length > 500))
+                return DemoOperationResult.Failure("Шаг не должен превышать 500 символов.", current);
+            if (draft.ExpectedResult?.Length > 2000 || draft.ActualResult?.Length > 2000)
+                return DemoOperationResult.Failure("Ожидаемый и фактический результат ограничены 2000 символами.", current);
+            if (draft.TechnicalInfo is null)
+                return DemoOperationResult.Failure("Не удалось собрать техническую информацию.", current);
+
+            var ticketId = Guid.NewGuid().ToString("N");
+            IReadOnlyList<DemoSupportAttachment> attachments = [];
+            try
+            {
+                if (attachmentSourcePaths.Count > 0)
+                {
+                    if (attachmentRepository is null)
+                        return DemoOperationResult.Failure("Локальное хранилище вложений не настроено.", current);
+                    attachments = attachmentRepository.Save(ticketId, attachmentSourcePaths);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                return DemoOperationResult.Failure("Не удалось сохранить вложения: " + ex.Message, current);
+            }
+
+            var ticket = new DemoSupportTicket(ticketId, draft.Category, text,
+                attachments.FirstOrDefault()?.FileName, "Открыто", timeProvider.GetUtcNow())
+            {
+                Title = title,
+                ReproductionSteps = steps,
+                ExpectedResult = (draft.ExpectedResult ?? string.Empty).Trim(),
+                ActualResult = (draft.ActualResult ?? string.Empty).Trim(),
+                Frequency = (draft.Frequency ?? string.Empty).Trim(),
+                Impact = (draft.Impact ?? string.Empty).Trim(),
+                Attachments = attachments,
+                TechnicalInfo = draft.TechnicalInfo
+            };
+            var result = Commit(current with { SupportTickets = new[] { ticket }.Concat(current.SupportTickets).Take(200).ToArray() },
+                $"Обращение #{ticket.Id[..8]} создано.");
+            if (!result.Succeeded && attachments.Count > 0)
+            {
+                try { attachmentRepository?.Delete(ticketId); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+            return result;
         }
     }
 
