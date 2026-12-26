@@ -476,11 +476,19 @@ public sealed class AccountPageView : UserControl
         input.CaretBrush = Brushes.White;
     }
 
+    public static double GetWheelTarget(double currentOffset, double delta, double scrollableHeight)
+    {
+        if (!double.IsFinite(currentOffset) || !double.IsFinite(delta) ||
+            !double.IsFinite(scrollableHeight) || scrollableHeight <= 0)
+            return 0;
+        return Math.Clamp(currentOffset - delta, 0, scrollableHeight);
+    }
+
     private void OnAccountMouseWheel(object sender, MouseWheelEventArgs e)
     {
         if (e.Delta == 0) return;
         var current = accountScroll.VerticalOffset;
-        var target = Math.Clamp(current - e.Delta, 0, accountScroll.ScrollableHeight);
+        var target = GetWheelTarget(current, e.Delta, accountScroll.ScrollableHeight);
         if (Math.Abs(target - current) > .1)
         {
             accountScroll.ScrollToVerticalOffset(target);
@@ -490,7 +498,7 @@ public sealed class AccountPageView : UserControl
 
         var parent = FindParentScrollViewer(accountScroll);
         if (parent is null || parent.ScrollableHeight <= 0) return;
-        var parentTarget = Math.Clamp(parent.VerticalOffset - e.Delta, 0, parent.ScrollableHeight);
+        var parentTarget = GetWheelTarget(parent.VerticalOffset, e.Delta, parent.ScrollableHeight);
         if (Math.Abs(parentTarget - parent.VerticalOffset) > .1)
         {
             parent.ScrollToVerticalOffset(parentTarget);
