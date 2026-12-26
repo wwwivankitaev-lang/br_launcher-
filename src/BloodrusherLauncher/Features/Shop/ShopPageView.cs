@@ -8,7 +8,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Bloodrusher.Application.Features;
-using Bloodrusher.Application.Demo;
+using Bloodrusher.Application.Commerce;
 
 namespace BloodrusherLauncher;
 
@@ -16,17 +16,16 @@ public sealed class ShopPageView : UserControl
 {
     private readonly LauncherPageContext context;
     private readonly ShopPageViewModel viewModel;
-    private readonly IDemoLedgerService ledger;
-    private TextBlock? balanceText;
+    private readonly IDemoCheckoutService commerce;
     private Grid? shopLayoutGrid;
     private ScrollViewer? shopProductsScroll;
     private StackPanel? shopContent;
 
-    public ShopPageView(LauncherPageContext context, ShopPageViewModel viewModel, IDemoLedgerService ledger)
+    public ShopPageView(LauncherPageContext context, ShopPageViewModel viewModel, IDemoCheckoutService commerce)
     {
         this.context = context ?? throw new ArgumentNullException(nameof(context));
         this.viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
-        this.ledger = ledger ?? throw new ArgumentNullException(nameof(ledger));
+        this.commerce = commerce ?? throw new ArgumentNullException(nameof(commerce));
         DataContext = viewModel;
         Build();
     }
@@ -66,20 +65,7 @@ public sealed class ShopPageView : UserControl
     }
     private void ApplySixteenByNine(FrameworkElement element) => context.ApplySixteenByNine(element);
     private void ToastMsg(string message) => context.Notify(message);
-    private void RunLedger(Func<DemoOperationResult> action)
-    {
-        var result = action();
-        if (balanceText is not null) balanceText.Text = result.State.Balance.ToString("N0") + " BR";
-        ToastMsg(result.Message);
-    }
-
-    private void ShowTransactionHistory()
-    {
-        var items = ledger.Current.Transactions;
-        var body = items.Count == 0 ? "Операций пока нет." : string.Join(Environment.NewLine, items.Take(30).Select(x =>
-            $"{x.CreatedAt.ToLocalTime():dd.MM.yyyy HH:mm} · {x.Kind}: {x.Description} ({(x.Amount > 0 ? "+" : "")}{x.Amount} BR)"));
-        context.ShowModal("История операций", body);
-    }
+    private void ShowOrderHistory() => context.OpenOrderHistory();
     private void OpenDetails(string title, string body, string? key = null) => context.OpenDetails(title, body, key);
 
     private void Build()
@@ -99,42 +85,12 @@ public sealed class ShopPageView : UserControl
         battlePassPanel.CornerRadius = new CornerRadius(9);
         topRow.Children.Add(battlePassPanel);
 
-        var promo = new TextBox
-        {
-            Height = 30,
-            MinWidth = 0,
-            Margin = new Thickness(0, 0, 6, 0),
-            Padding = new Thickness(8, 5, 8, 5),
-            Background = Brush("#FF211820"),
-            Foreground = Brushes.White,
-            BorderBrush = line,
-            BorderThickness = new Thickness(1),
-            VerticalContentAlignment = VerticalAlignment.Center
-        };
-        promo.Text = viewModel.PromoCode;
-        promo.TextChanged += (_, _) => viewModel.PromoCode = promo.Text;
-        var promoAction = B("Активировать", (s,e) =>
-            RunLedger(() => ledger.ApplyPromoCode(viewModel.PromoCode)));
-        promoAction.Margin = new Thickness(0);
-        promoAction.MinWidth = 94;
-        var promoRow = new Grid { Margin = new Thickness(0, 5, 0, 0) };
-        promoRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        promoRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        promoRow.Children.Add(promo);
-        Grid.SetColumn(promoAction, 1);
-        promoRow.Children.Add(promoAction);
-
         var accountPanel = S(
-            T("БАЛАНС АККАУНТА", 9, true, "#FFE05A64"),
-            balanceText = T(ledger.Current.Balance.ToString("N0") + " BR", 25, true),
-            T("Баланс демонстрационный", 8, false, "#FFB8ADB5"),
-            B("＋ Демо-пополнение +250 BR", (s,e) => RunLedger(() => ledger.TopUp(250))),
-            B("История операций", (s,e) => ShowTransactionHistory()),
-            B("Аккаунт и безопасность", (s,e) => context.Navigate("Аккаунт")),
-            new Border { Height = 1, Background = line, Margin = new Thickness(0, 7, 0, 7) },
-            T("ПРОМОКОД", 10, true, "#FFE05A64"),
-            T("Демо: BRWELCOME (+250) · BLOOD100 (+100)", 9, false, "#FFB8ADB5"),
-            promoRow);
+            T("ОПЛАТА МАГАЗИНА", 9, true, "#FFE05A64"),
+            T("Демонстрационная оплата · RUB", 17, true),
+            T("Деньги не списываются. Баланс BR на оплату магазина не влияет.", 9, false, "#FFB8ADB5"),
+            B("История заказов", (s,e) => ShowOrderHistory()),
+            B("Аккаунт и безопасность", (s,e) => context.Navigate("Аккаунт")));
         topRow.Children.Add(C(accountPanel, new Thickness(12)));
         Grid.SetColumn(topRow.Children[1], 1);
         Grid.SetRow(topRow, 0);
@@ -274,15 +230,15 @@ private Border CreateBattlePassBanner()
             Padding = new Thickness(15),
             Margin = new Thickness(0, 0, 0, 3)
         };
+        var passOwned = commerce.IsPurchased("pass-season-1");
         var purchaseStack = S(
             T("ДОСТУП К ПРЕМИУМУ", 9, true, "#FFE05A64"),
             T("Боевой пропуск", 18, true),
             T("Открой дополнительную линейку наград сезона.", 10, false, "#FFD0AEB7"),
-            T("249 BR", 25, true));
+            T(StorePrice.Format(24900, "RUB"), 25, true));
         purchaseStack.VerticalAlignment = VerticalAlignment.Center;
-        var purchaseButton = B(ledger.Current.BattlePassOwned ? "Пропуск активирован" : "Купить пропуск · 249 BR", (s,e) =>
-            RunLedger(() => ledger.PurchaseBattlePass(249)));
-        purchaseButton.IsEnabled = !ledger.Current.BattlePassOwned;
+        var purchaseButton = B(passOwned ? "Уже приобретён" : "Оформить заказ", (s,e) => context.OpenCheckout("pass-season-1"));
+        purchaseButton.IsEnabled = !passOwned;
         purchaseButton.MinHeight = 34;
         purchaseButton.MinWidth = 0;
         purchaseButton.Margin = new Thickness(0, 8, 0, 0);
@@ -531,35 +487,33 @@ private Border CreateBattlePassBanner()
         return pass;
     }
 
-private Border CreateShopProductCard(string name, string description, int price, string art)
+private Border CreateShopProductCard(StoreProduct product)
     {
         const double radius = 12;
+        var alreadyPurchased = commerce.IsPurchased(product.Id);
         var imageCopy = S(
-            T(description.ToUpperInvariant(), 8, true, "#FFE32636", shadow: true, lineHeightMultiplier: 1.2),
-            T(name, 16, true, shadow: true, lineHeightMultiplier: 1.2),
-            T(price.ToString("N0") + " BR", 13, true, shadow: true, lineHeightMultiplier: 1.2));
+            T(product.Category.ToUpperInvariant(), 8, true, "#FFE32636", shadow: true, lineHeightMultiplier: 1.2),
+            T(product.Name, 16, true, shadow: true, lineHeightMultiplier: 1.2),
+            T(StorePrice.Format(product.AmountDueMinorUnits, product.CurrencyCode), 13, true, shadow: true, lineHeightMultiplier: 1.2),
+            alreadyPurchased ? T("ПРИОБРЕТЕНО", 8, true, "#FF69D889") : T(string.Empty, 8));
         imageCopy.Margin = new Thickness(14, 12, 10, 10);
         imageCopy.VerticalAlignment = VerticalAlignment.Top;
         imageCopy.HorizontalAlignment = HorizontalAlignment.Left;
 
-        var artwork = CreateArtworkViewport(art, imageCopy, out var imageShade, radius);
+        var artwork = CreateArtworkViewport(product.ImageKey, imageCopy, out var imageShade, radius);
         ApplySixteenByNine(artwork);
-
         var actions = new Grid { Margin = new Thickness(0, 8, 0, 0) };
         actions.ColumnDefinitions.Add(new ColumnDefinition());
         actions.ColumnDefinitions.Add(new ColumnDefinition());
-        var details = B("Подробнее", (s,e) => OpenDetails(name, description + ". Демонстрационная карточка товара.", "product-detail:" + name));
-        var buy = B("Купить", (s,e) =>
+        var details = B("Подробнее", (s,e) =>
         {
-            if (name == "BATTLE PASS")
-                RunLedger(() => ledger.PurchaseBattlePass(price));
-            else if (description == "Игровая валюта")
-            {
-                var coins = int.Parse(name.Replace(" BR", "").Replace(" ", ""));
-                RunLedger(() => ledger.BuyCoinPack(name, coins, price));
-            }
-            else RunLedger(() => ledger.Purchase(name, name, price));
+            var body = product.Description +
+                (string.IsNullOrWhiteSpace(product.Duration) ? string.Empty : "\n\nСрок действия: " + product.Duration) +
+                (string.IsNullOrWhiteSpace(product.UsageNotice) ? string.Empty : "\n\nОсобенности: " + product.UsageNotice);
+            OpenDetails(product.Name, body, "product-detail:" + product.Id);
         });
+        var buy = B(alreadyPurchased ? "Приобретено" : "Купить", (s,e) => context.OpenCheckout(product.Id));
+        buy.IsEnabled = !alreadyPurchased;
         details.Margin = new Thickness(0, 0, 4, 0);
         buy.Margin = new Thickness(4, 0, 0, 0);
         details.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -572,7 +526,7 @@ private Border CreateShopProductCard(string name, string description, int price,
         var content = S(artwork, actions);
         var cardBorder = C(content, new Thickness(8), hover: true);
         cardBorder.CornerRadius = new CornerRadius(radius);
-        cardBorder.Uid = "shop-product:" + name;
+        cardBorder.Uid = "shop-product:" + product.Id;
         cardBorder.MouseEnter += (_, _) => imageShade.BeginAnimation(UIElement.OpacityProperty,
             new DoubleAnimation(0, TimeSpan.FromMilliseconds(180)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
         cardBorder.MouseLeave += (_, _) => imageShade.BeginAnimation(UIElement.OpacityProperty,
@@ -588,22 +542,24 @@ private void RenderShopCategory()
         if (shopContent == null) return;
         shopProductsScroll?.ScrollToVerticalOffset(0);
         shopContent.Children.Clear();
-        shopContent.Children.Add(T(viewModel.SelectedCategory == "Главная" ? "Популярные товары" : viewModel.SelectedCategory, 15, true));
-        var products = viewModel.SelectedCategory switch {
-            "Привилегии" => new[] { ("LEGEND", "Привилегия", 1499), ("PREMIUM", "Привилегия", 899), ("VIP", "Привилегия", 499), ("ELITE", "Привилегия", 699), ("HERO", "Привилегия", 1999), ("ULTRA", "Привилегия", 2499), ("START", "Привилегия", 199), ("TITAN", "Привилегия", 3499) },
-            "Боевой пропуск" => new[] { ("BATTLE PASS", "Сезонный пропуск", 249), ("BATTLE PASS PLUS", "Премиум-набор", 399) },
-            "Коины" => new[] { ("500 BR", "Игровая валюта", 149), ("1 000 BR", "Игровая валюта", 249), ("2 500 BR", "Игровая валюта", 499), ("5 000 BR", "Игровая валюта", 799), ("10 000 BR", "Игровая валюта", 1399), ("25 000 BR", "Игровая валюта", 2999), ("50 000 BR", "Игровая валюта", 4999), ("100 000 BR", "Игровая валюта", 8999) },
-            "Другое" => new[] { ("Сюрпризный набор", "Набор предметов", 299), ("Набор строителя", "Набор предметов", 199), ("Набор исследователя", "Набор предметов", 349), ("Набор коллекционера", "Набор предметов", 599), ("Ключ от кейса", "Ключи и контейнеры", 79), ("Большой набор", "Набор предметов", 799) },
-            _ => new[] { ("LEGEND", "Привилегия", 1499), ("BATTLE PASS", "Боевой пропуск", 249), ("500 BR", "Коины", 149), ("Сюрпризный набор", "Набор предметов", 299), ("PREMIUM", "Привилегия", 899), ("1 000 BR", "Коины", 249), ("Набор строителя", "Набор предметов", 199), ("VIP", "Привилегия", 499), ("5 000 BR", "Коины", 799), ("Набор исследователя", "Набор предметов", 349), ("ELITE", "Привилегия", 699), ("Ключ от кейса", "Ключи и контейнеры", 79) }
-        };
-        var grid = ResponsiveGrid(4, 2, 1);
-        foreach (var p in products)
+        var category = viewModel.SelectedCategory;
+        shopContent.Children.Add(T(category == "Главная" ? "Популярные товары" : category, 15, true));
+        var homeIds = new HashSet<string>(StringComparer.Ordinal)
         {
-            var art = p.Item2.Contains("пропуск") || p.Item1.Contains("BATTLE") ? "battle" :
-                p.Item2.Contains("Коины") ? "genetics" :
-                p.Item2.Contains("Набор") || p.Item1.Contains("набор") ? "winter" : "laboratory";
-            grid.Children.Add(CreateShopProductCard(p.Item1, p.Item2, p.Item3, art));
+            "priv-legend", "pass-season-1", "coins-500", "surprise-kit", "priv-premium",
+            "coins-1000", "builder-kit", "priv-vip", "coins-5000", "explorer-kit", "priv-elite", "case-key"
+        };
+        var products = category == "Главная"
+            ? commerce.Products.Where(x => homeIds.Contains(x.Id)).ToArray()
+            : commerce.Products.Where(x => x.Category == category).ToArray();
+        if (products.Length == 0)
+        {
+            shopContent.Children.Add(C(T("В этой категории пока нет товаров.", 12), new Thickness(14), hover: false));
+            return;
         }
+        var grid = ResponsiveGrid(4, 2, 1);
+        foreach (var product in products)
+            grid.Children.Add(CreateShopProductCard(product));
         shopContent.Children.Add(grid);
         context.RefreshPageLayout();
     }
