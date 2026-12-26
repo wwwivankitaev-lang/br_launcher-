@@ -555,6 +555,12 @@ internal static class Program
         Equal(true, service.ConfirmPhoneChange("135790").Succeeded, "phone code accepted");
         Equal(true, service.SetTwoFactor(true).Succeeded, "two factor enabled");
         Equal(4, service.Current.Account.RecoveryCodes.Count, "recovery codes created");
+        Equal(true, service.MarkNotificationRead("welcome").Succeeded, "notification can be marked read");
+        Equal(true, service.CreateSupportTicket("Техническая проблема", "Не запускается демо-сборка", "C:\\Temp\\log.txt").Succeeded, "support ticket created");
+        Equal("log.txt", service.Current.SupportTickets[0].AttachmentName, "support attachment name is local");
+        Equal(true, service.LogoutOtherSessions().Succeeded, "other demo sessions ended");
+        Equal(1, service.Current.Sessions.Count, "only current session remains");
+        Equal(true, service.Current.Activity.Count > 0, "activity is recorded");
         Equal(752, service.Current.Balance, "ledger balance");
         Equal(service.Current.Balance, repository.Saved!.Balance, "successful operations persisted");
     }
