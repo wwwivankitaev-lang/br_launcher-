@@ -93,6 +93,7 @@ public interface IDemoLedgerService
     DemoOperationResult TopUp(int amount);
     DemoOperationResult Purchase(string productId, string productName, int price);
     DemoOperationResult BuyCoinPack(string productId, int coins, int price);
+    DemoOperationResult CreditPurchasedBr(string orderId, int amount);
     DemoOperationResult ApplyPromoCode(string code);
     DemoOperationResult PurchaseBattlePass(int price);
     DemoOperationResult ChangePassword(string newPassword, string confirmation);
@@ -174,6 +175,33 @@ public sealed class DemoLedgerService : IDemoLedgerService
                 Balance = current.Balance - price + coins,
                 Transactions = new[] { debit, credit }.Concat(current.Transactions).Take(500).ToArray()
             }, $"Пакет начислен: +{coins:N0} BR за {price:N0} BR.");
+        }
+    }
+
+    /// <summary>
+    /// Credits a BR package exactly once for a paid RUB order. The order id is
+    /// persisted with the balance mutation so a retry after a partial checkout
+    /// save cannot grant the same package twice.
+    /// </summary>
+    public DemoOperationResult CreditPurchasedBr(string orderId, int amount)
+    {
+        lock (gate)
+        {
+            if (string.IsNullOrWhiteSpace(orderId) || amount is < 1 or > 1_000_000)
+                return DemoOperationResult.Failure("Некорректное начисление BR.", current);
+            var transactionId = "coin-order:" + orderId;
+            if (current.Transactions.Any(x => x.Id == transactionId))
+                return DemoOperationResult.Success("BR по этому заказу уже начислены.", current);
+            if ((long)current.Balance + amount > 1_000_000_000)
+                return DemoOperationResult.Failure("Достигнут лимит демонстрационного баланса.", current);
+
+            var transaction = new DemoTransaction(transactionId, "Покупка BR",
+                $"Пополнение за рубли: +{amount:N0} BR", amount, timeProvider.GetUtcNow());
+            return Commit(current with
+            {
+                Balance = current.Balance + amount,
+                Transactions = Prepend(current, transaction)
+            }, $"Начислено +{amount:N0} BR.");
         }
     }
 
