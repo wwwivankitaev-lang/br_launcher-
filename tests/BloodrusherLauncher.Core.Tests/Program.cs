@@ -494,6 +494,13 @@ internal static class Program
             Equal(LauncherSettings.DefaultTheme, recoveredService.Current.Theme, "invalid theme normalized");
             Equal(LauncherSettings.DefaultLanguage, recoveredService.Current.Language, "invalid language normalized");
             Equal(2, recoveredService.Current.RamGigabytes, "minimum RAM value is clamped");
+
+            foreach (var theme in new[] { "Тёмная", "Кровавая", "Мифическая" })
+            {
+                var themed = recoveredService.Save(recoveredService.Current with { Theme = theme });
+                Equal(true, themed.Succeeded, "save supported theme " + theme);
+                Equal(theme, recoveredService.Current.Theme, "supported theme is retained " + theme);
+            }
         }
         finally
         {
