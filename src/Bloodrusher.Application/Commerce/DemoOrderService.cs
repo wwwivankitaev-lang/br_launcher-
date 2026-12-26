@@ -1,4 +1,5 @@
 using Bloodrusher.Application.Common;
+using Bloodrusher.Application.Demo;
 namespace Bloodrusher.Application.Commerce;
 
 /// <summary>Validates order transitions and atomically records successful purchases.</summary>
@@ -9,14 +10,16 @@ public sealed class DemoOrderService : IDemoOrderService
     private readonly IProductCatalog catalog;
     private readonly TimeProvider timeProvider;
     private readonly IDemoPurchaseService purchaseService;
+    private readonly IDemoLedgerService ledgerService;
     private readonly object gate = new();
     private DemoCommerceSnapshot state;
 
-    public DemoOrderService(IDemoCommerceRepository repository, IProductCatalog catalog, IDemoPurchaseService purchaseService, TimeProvider timeProvider)
+    public DemoOrderService(IDemoCommerceRepository repository, IProductCatalog catalog, IDemoPurchaseService purchaseService, IDemoLedgerService ledgerService, TimeProvider timeProvider)
     {
         this.repository = repository ?? throw new ArgumentNullException(nameof(repository));
         this.catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
         this.purchaseService = purchaseService ?? throw new ArgumentNullException(nameof(purchaseService));
+        this.ledgerService = ledgerService ?? throw new ArgumentNullException(nameof(ledgerService));
         this.timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         try { state = repository.Load().Normalize(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException)
@@ -76,16 +79,17 @@ public sealed class DemoOrderService : IDemoOrderService
             if (product is null) return CommerceResult<DemoOrder>.Failure("Товар не найден.");
             if (!product.IsAvailable) return CommerceResult<DemoOrder>.Failure("Товар сейчас недоступен.");
             if (product.CurrencyCode != "RUB" || product.PriceMinorUnits <= 0 ||
-                product.DiscountMinorUnits < 0 || product.DiscountMinorUnits > product.PriceMinorUnits)
+                product.DiscountMinorUnits < 0 || product.DiscountMinorUnits > product.PriceMinorUnits ||
+                product.BrAmount is <= 0 or > 1_000_000)
                 return CommerceResult<DemoOrder>.Failure("Каталог содержит некорректную цену.");
             var purchased = state.Purchases.FirstOrDefault(x => x.ProductId == product.Id);
-            if (purchased is not null)
+            if (product.BrAmount is null && purchased is not null)
                 return CommerceResult<DemoOrder>.Failure("Этот товар уже приобретён.", state.Orders.FirstOrDefault(x => x.Id == purchased.OrderId));
             var now = timeProvider.GetUtcNow();
             var order = new DemoOrder("BR-" + now.ToString("yyyyMMdd") + "-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(),
                 "demo-player", product.Id, product.Name, product.Category, product.ImageKey,
                 product.AmountDueMinorUnits, product.CurrencyCode, null, now, null, now + OrderLifetime,
-                DemoOrderStatus.Created, null, null);
+                DemoOrderStatus.Created, null, null, product.BrAmount);
             return Commit(state with { Orders = new[] { order }.Concat(state.Orders).Take(1000).ToArray() },
                 "Заказ создан.", order);
         }
@@ -157,6 +161,12 @@ public sealed class DemoOrderService : IDemoOrderService
             var purchases = state.Purchases;
             if (status == DemoOrderStatus.Paid)
             {
+                if (updated.BrAmount is > 0)
+                {
+                    var credit = ledgerService.CreditPurchasedBr(updated.Id, checked((int)updated.BrAmount.Value));
+                    if (!credit.Succeeded)
+                        return CommerceResult<DemoOrder>.Failure("Заказ оплачен в демо-провайдере, но начисление BR не сохранено: " + credit.Message, order);
+                }
                 var purchase = purchaseService.CreateForPaidOrder(updated, purchases, completedAt);
                 if (purchase is not null)
                     purchases = new[] { purchase }.Concat(purchases).Take(1000).ToArray();
