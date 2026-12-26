@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using Bloodrusher.Application.Characters;
+using Bloodrusher.Application.Demo;
 using Bloodrusher.Application.Settings;
 using Bloodrusher.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,6 +37,7 @@ public partial class App : Application
                 {
                     services.AddInfrastructure();
                     services.AddSingleton<ICharacterService, CharacterService>();
+                    services.AddSingleton<IDemoLedgerService, DemoLedgerService>();
                     services.AddSingleton<ILauncherSettingsService, LauncherSettingsService>();
                     services.AddTransient<LauncherSettingsViewModel>();
                     services.AddSingleton<TimeProvider>(TimeProvider.System);
