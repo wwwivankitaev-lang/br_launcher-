@@ -112,6 +112,10 @@ public sealed partial class ProfilePageViewModel : FeaturePageViewModel
     }
 }
 
+public sealed class AccountPageViewModel : FeaturePageViewModel
+{
+}
+
 public sealed class AboutPageViewModel : FeaturePageViewModel
 {
 }
