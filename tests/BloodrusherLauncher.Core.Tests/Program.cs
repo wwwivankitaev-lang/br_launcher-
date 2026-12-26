@@ -546,7 +546,7 @@ internal static class Program
         Equal(true, service.PurchaseBattlePass(249).Succeeded, "battle pass purchase succeeds");
         Equal(false, service.PurchaseBattlePass(249).Succeeded, "battle pass duplicate rejected");
         Equal(true, service.ChangePassword("demo-only-password", "demo-only-password").Succeeded, "demo password change succeeds");
-        Equal(null, service.ChangePassword("demo-only-password", "mismatch").Succeeded ? null : "mismatch", "password mismatch remains failure");
+        Equal(false, service.ChangePassword("demo-only-password", "mismatch").Succeeded, "password mismatch rejected");
         Equal(true, service.BeginEmailChange("new@example.test").Succeeded, "email demo code issued");
         Equal(false, service.ConfirmEmailChange("000000").Succeeded, "invalid email code rejected");
         Equal(true, service.ConfirmEmailChange("246810").Succeeded, "email code accepted");
