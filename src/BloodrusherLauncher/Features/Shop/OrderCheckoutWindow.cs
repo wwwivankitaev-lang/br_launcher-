@@ -394,6 +394,10 @@ public sealed class OrderCheckoutWindow : Window
         actions.Children.Add(Button("Назад", () => { ClearSensitiveData(); screen = Screen.PaymentMethod; Render(); }));
         actions.Children.Add(Button("Продолжить · демо", SubmitCard, true));
         body.Children.Add(actions);
+        countdownLabel = T("", 11, true);
+        body.Children.Add(countdownLabel);
+        UpdateCountdown();
+        expiryTimer.Start();
     }
 
     private void RenderSecure()
@@ -778,7 +782,7 @@ public sealed class OrderCheckoutWindow : Window
 
     private async Task CheckExpiryAsync()
     {
-        if (order is null || screen is not (Screen.Payment or Screen.Secure)) { expiryTimer.Stop(); return; }
+        if (order is null || screen is not (Screen.Payment or Screen.CardForm or Screen.Secure)) { expiryTimer.Stop(); return; }
         var remaining = screen == Screen.Secure ? secureExpiresAt - DateTimeOffset.UtcNow : order.ExpiresAt - DateTimeOffset.UtcNow;
         if (remaining <= TimeSpan.Zero)
         {
