@@ -32,9 +32,19 @@ internal static class PanelLayoutRuntime
             {
                 border.Background = Brushes.Transparent;
                 var content = border.Child;
-                var host = content as Grid ?? new Grid();
-                if (content is not Grid && content != null) host.Children.Add(content);
-                border.Child = host;
+                var host = content as Grid;
+                if (host is null)
+                {
+                    host = new Grid();
+                    // A Border.Child is still parented to the Border here. Detach
+                    // before moving it into a wrapper Grid; WPF forbids adding a
+                    // logical child while its old parent still owns it.
+                    border.Child = null;
+                    if (content is not null)
+                        host.Children.Add(content);
+                    border.Child = host;
+                }
+
                 var layer = CreateBackgroundArtworkLayer(borderBrush);
                 Grid.SetRowSpan(layer, Math.Max(1, host.RowDefinitions.Count));
                 Grid.SetColumnSpan(layer, Math.Max(1, host.ColumnDefinitions.Count));
