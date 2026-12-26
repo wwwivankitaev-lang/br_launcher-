@@ -114,7 +114,7 @@ public sealed class ShopPageView : UserControl
         promo.Text = viewModel.PromoCode;
         promo.TextChanged += (_, _) => viewModel.PromoCode = promo.Text;
         var promoAction = B("Активировать", (s,e) =>
-            RunLedger(() => ledger.ApplyPromoCode(viewModel.PromoCode));
+            RunLedger(() => ledger.ApplyPromoCode(viewModel.PromoCode)));
         promoAction.Margin = new Thickness(0);
         promoAction.MinWidth = 94;
         var promoRow = new Grid { Margin = new Thickness(0, 5, 0, 0) };
