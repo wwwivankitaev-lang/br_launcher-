@@ -158,7 +158,7 @@ public sealed class NewsPageView : UserControl
 
             var card = context.ArtworkCard(key, category.ToUpper(), item.Item1, item.Item2,
                 () => context.OpenDetails(item.Item1,
-                    item.Item2 + "\n\nПолный текст публикации будет загружаться из новостной системы.",
+                    item.Item2 + "\n\nКатегория: " + category + "\nИсточник: локальный демонстрационный каталог.",
                     "news-detail:" + category + ":" + item.Item1));
             card.Uid = "news-card:" + category + ":" + item.Item1;
             card.HorizontalAlignment = HorizontalAlignment.Stretch;
