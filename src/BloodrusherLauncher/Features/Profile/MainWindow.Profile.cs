@@ -16,13 +16,15 @@ public partial class MainWindow
     private void Profile()
     {
         profileWorkspace.EnsureCharactersLoaded();
-        PageContent.Children.Add(profilePageView.GetOrCreate(
+        var profileView = profilePageView.GetOrCreate(
             () => new ProfilePageView(
                 pageContext,
                 profilePageViewModel,
                 profileWorkspace.Preview,
                 profileWorkspace.Selector,
-                demoLedgerService)));
+                demoLedgerService));
+        profileView.RefreshAccountState();
+        PageContent.Children.Add(profileView);
     }
 
     private void QueueProfilePreviewPreparation()
