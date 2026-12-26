@@ -84,7 +84,6 @@ public sealed record DemoLedger
             },
             Balance = Math.Clamp(Balance, 0, 1_000_000_000),
             Notifications = (Notifications ?? []).Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Id) && !string.IsNullOrWhiteSpace(x.Title) && !string.IsNullOrWhiteSpace(x.Body)).Take(200).ToArray(),
-            SupportTickets = (SupportTickets ?? []).Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Id) && !string.IsNullOrWhiteSpace(x.Category) && !string.IsNullOrWhiteSpace(x.Description)).Take(200).ToArray(),
             Sessions = (Sessions ?? []).Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Id) && !string.IsNullOrWhiteSpace(x.Device)).Take(20).ToArray(),
             Activity = (Activity ?? []).Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Id) && !string.IsNullOrWhiteSpace(x.Description)).Take(500).ToArray(),
             Transactions = (Transactions ?? []).Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Id) &&
