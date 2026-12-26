@@ -8,13 +8,15 @@ public sealed class DemoOrderService : IDemoOrderService
     private readonly IDemoCommerceRepository repository;
     private readonly IProductCatalog catalog;
     private readonly TimeProvider timeProvider;
+    private readonly IDemoPurchaseService purchaseService;
     private readonly object gate = new();
     private DemoCommerceSnapshot state;
 
-    public DemoOrderService(IDemoCommerceRepository repository, IProductCatalog catalog, TimeProvider timeProvider)
+    public DemoOrderService(IDemoCommerceRepository repository, IProductCatalog catalog, IDemoPurchaseService purchaseService, TimeProvider timeProvider)
     {
         this.repository = repository ?? throw new ArgumentNullException(nameof(repository));
         this.catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
+        this.purchaseService = purchaseService ?? throw new ArgumentNullException(nameof(purchaseService));
         this.timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         try { state = repository.Load().Normalize(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException)
@@ -122,11 +124,11 @@ public sealed class DemoOrderService : IDemoOrderService
             var attempts = state.Attempts.ToArray();
             attempts[attemptIndex] = attempts[attemptIndex] with { Status = result.Status };
             var purchases = state.Purchases;
-            if (status == DemoOrderStatus.Paid && !purchases.Any(x => x.OrderId == order.Id))
+            if (status == DemoOrderStatus.Paid)
             {
-                var purchase = new DemoPurchase("purchase:" + order.Id, order.Id, order.ProductId, order.ProductName,
-                    order.ProductCategory, order.ImageKey, order.AmountMinorUnits, order.CurrencyCode, completedAt, "Приобретено (демо)");
-                purchases = new[] { purchase }.Concat(purchases).Take(1000).ToArray();
+                var purchase = purchaseService.CreateForPaidOrder(updated, purchases, completedAt);
+                if (purchase is not null)
+                    purchases = new[] { purchase }.Concat(purchases).Take(1000).ToArray();
             }
             return Commit(state with { Orders = ReplaceOrder(updated), Attempts = attempts, Purchases = purchases },
                 status == DemoOrderStatus.Paid ? "Демонстрационная оплата завершена." : result.Message, updated);
