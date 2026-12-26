@@ -158,7 +158,6 @@ public interface IDemoLedgerService
     DemoOperationResult MarkNotificationRead(string notificationId);
     DemoOperationResult MarkAllNotificationsRead();
     DemoOperationResult CreateSupportTicket(string category, string description, string? attachmentName);
-    DemoOperationResult CreateSupportTicket(DemoSupportTicketDraft draft, IReadOnlyList<string> attachmentSourcePaths);
     DemoOperationResult LogoutOtherSessions();
     DemoOperationResult RecordActivity(string description);
 }
