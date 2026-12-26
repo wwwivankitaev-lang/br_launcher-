@@ -431,7 +431,11 @@ public sealed class DemoLedgerService : IDemoLedgerService
             var title = (draft.Title ?? string.Empty).Trim();
             if (title.Length is < 3 or > 120)
                 return DemoOperationResult.Failure("Заголовок должен содержать от 3 до 120 символов.", current);
-            if (!DemoSupportTicketDraft.SupportedCategories.Contains(draft.Category, StringComparer.Ordinal))
+            // Keep the previous category identifiers accepted for older local tickets
+            // and compatibility callers while the UI presents the expanded categories.
+            var legacyCategory = draft.Category is "Техническая проблема" or "Платёж/магазин" or "Аккаунт";
+            if (!DemoSupportTicketDraft.SupportedCategories.Contains(draft.Category, StringComparer.Ordinal) &&
+                !legacyCategory)
                 return DemoOperationResult.Failure("Выберите категорию обращения.", current);
             var text = (draft.Description ?? string.Empty).Trim();
             if (text.Length is < 10 or > 4000)
