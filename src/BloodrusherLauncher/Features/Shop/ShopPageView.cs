@@ -9,6 +9,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Bloodrusher.Application.Features;
 using Bloodrusher.Application.Commerce;
+using Bloodrusher.Application.Demo;
 
 namespace BloodrusherLauncher;
 
@@ -17,16 +18,18 @@ public sealed class ShopPageView : UserControl
     private readonly LauncherPageContext context;
     private readonly ShopPageViewModel viewModel;
     private readonly IDemoCheckoutService commerce;
+    private readonly IDemoLedgerService ledger;
     private Grid? shopLayoutGrid;
     private ScrollViewer? shopProductsScroll;
     private StackPanel? shopContent;
     private TextBlock? balanceText;
 
-    public ShopPageView(LauncherPageContext context, ShopPageViewModel viewModel, IDemoCheckoutService commerce)
+    public ShopPageView(LauncherPageContext context, ShopPageViewModel viewModel, IDemoCheckoutService commerce, IDemoLedgerService ledger)
     {
         this.context = context ?? throw new ArgumentNullException(nameof(context));
         this.viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         this.commerce = commerce ?? throw new ArgumentNullException(nameof(commerce));
+        this.ledger = ledger ?? throw new ArgumentNullException(nameof(ledger));
         DataContext = viewModel;
         Build();
     }
@@ -108,7 +111,31 @@ public sealed class ShopPageView : UserControl
         accountPanel.Children.Add(accountHeader);
         accountPanel.Children.Add(B("＋ Пополнить аккаунт", (s,e) => context.OpenCoinTopUp()));
         accountPanel.Children.Add(B("История заказов", (s,e) => ShowOrderHistory()));
-        accountPanel.Children.Add(B("Аккаунт и безопасность", (s,e) => context.Navigate("Аккаунт")));
+        var promoRow = new Grid { Margin = new Thickness(0, 5, 0, 0) };
+        promoRow.ColumnDefinitions.Add(new ColumnDefinition());
+        promoRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var promoInput = new TextBox
+        {
+            MaxLength = 32, Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(0, 0, 5, 0),
+            Background = Brush("#FF211820"), Foreground = Brushes.White, BorderBrush = line,
+            BorderThickness = new Thickness(1), CaretBrush = Brushes.White, ToolTip = "Промокод"
+        };
+        promoRow.Children.Add(promoInput);
+        var activatePromo = B("Активировать", (_, _) =>
+        {
+            var result = ledger.ApplyPromoCode(promoInput.Text);
+            ToastMsg(result.Message);
+            if (result.Succeeded)
+            {
+                promoInput.Clear();
+                RefreshAccountBalance();
+            }
+        });
+        activatePromo.MinWidth = 94;
+        Grid.SetColumn(activatePromo, 1);
+        promoRow.Children.Add(activatePromo);
+        accountPanel.Children.Add(promoRow);
+        accountPanel.Children.Add(T("Тестовые коды: BRWELCOME, BLOOD100, WINTER500", 9, false, "#FFB8ADB5"));
         RefreshAccountBalance();
         topRow.Children.Add(C(accountPanel, new Thickness(12)));
         Grid.SetColumn(topRow.Children[1], 1);
