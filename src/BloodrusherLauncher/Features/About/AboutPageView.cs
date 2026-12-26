@@ -41,7 +41,7 @@ public sealed class AboutPageView : UserControl
             new Thickness(10), true, null, null, true));
         Grid.SetColumn(info.Children[0], 0);
         info.Children.Add(context.Card(context.CreateStack(
-            context.Text("▣  История проекта", 13, true, "#FFF3EEF0", false, 1.4),
+            context.Text("▣  Демо-режим", 13, true, "#FFF3EEF0", false, 1.4),
             context.Text("Локальная демонстрационная сборка", 14, true, "#FFE05A64", false, 1.4),
             context.Text("Страницы аккаунта, магазина и настроек работают с данными на этом устройстве. Серверные операции и публикации здесь не выполняются.", 9, false, "#FFB8ADB5", false, 1.4)),
             new Thickness(10), true, null, null, true));
@@ -52,9 +52,9 @@ public sealed class AboutPageView : UserControl
         report.Tag = "FillRemainingSpace";
         report.Children.Add(context.CreateStack(
             context.Text("⚙  Нашли баг? Помогите проекту!", 17, true, "#FFFFEDEF", false, 1.4),
-            context.Text("Грамотно оформите отчёт об уникальной ошибке на сервере. После проверки администрацией вы получите награду.", 9, false, "#FFE0D3D8", false, 1.4),
-            context.Text("1 000 BR", 25, true, "#FFFFD05A", false, 1.4),
-            context.Text("Награда за подтверждённую уникальную ошибку", 8, false, "#FFB8ADB5", false, 1.4)));
+            context.Text("Опишите проблему. Обращение сохранится в локальном списке поддержки этого демо-профиля.", 9, false, "#FFE0D3D8", false, 1.4),
+            context.Text("Локальная поддержка", 18, true, "#FFFFD05A", false, 1.4),
+            context.Text("Без отправки на сервер и без игровой награды", 8, false, "#FFB8ADB5", false, 1.4)));
         var reportButton = context.Button("Открыть форму  →", null, false);
         reportButton.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(reportButton, 1);
