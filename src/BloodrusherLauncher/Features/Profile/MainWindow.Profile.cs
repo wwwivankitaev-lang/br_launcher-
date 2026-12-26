@@ -21,7 +21,8 @@ public partial class MainWindow
                 pageContext,
                 profilePageViewModel,
                 profileWorkspace.Preview,
-                profileWorkspace.Selector)));
+                profileWorkspace.Selector,
+                demoLedgerService)));
     }
 
     private void QueueProfilePreviewPreparation()
