@@ -582,13 +582,51 @@ internal static class Program
         Equal(true, service.SetTwoFactor(true).Succeeded, "two factor enabled");
         Equal(4, service.Current.Account.RecoveryCodes.Count, "recovery codes created");
         Equal(true, service.MarkNotificationRead("welcome").Succeeded, "notification can be marked read");
-        Equal(true, service.CreateSupportTicket("Техническая проблема", "Не запускается демо-сборка", "C:\\Temp\\log.txt").Succeeded, "support ticket created");
-        Equal("log.txt", service.Current.SupportTickets[0].AttachmentName, "support attachment name is local");
+        Equal(true, service.CreateSupportTicket("Техническая проблема", "Не запускается демо-сборка", null).Succeeded, "support ticket created");
+        Equal(null, service.Current.SupportTickets[0].AttachmentName, "ticket without file keeps no attachment name");
         Equal(true, service.LogoutOtherSessions().Succeeded, "other demo sessions ended");
         Equal(1, service.Current.Sessions.Count, "only current session remains");
         Equal(true, service.Current.Activity.Count > 0, "activity is recorded");
         Equal(752, service.Current.Balance, "ledger balance");
         Equal(service.Current.Balance, repository.Saved!.Balance, "successful operations persisted");
+    }
+
+    private static void TestSupportAttachmentsPersistLocally()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "BloodrusherSupportTests", Guid.NewGuid().ToString("N"));
+        var paths = new TestAppPaths(root);
+        Directory.CreateDirectory(root);
+        var source = Path.Combine(root, "launcher.log");
+        File.WriteAllText(source, "demo log attachment");
+        try
+        {
+            var ledgerRepository = new JsonDemoLedgerRepository(paths);
+            var attachmentRepository = new JsonDemoSupportAttachmentRepository(paths);
+            var service = new DemoLedgerService(ledgerRepository, TimeProvider.System, attachmentRepository);
+            var draft = new DemoSupportTicketDraft(
+                "Crash on startup", "Техническая проблема", "После нажатия кнопки запуска лаунчер закрывается.",
+                ["Открыть лаунчер", "Нажать «Играть»"], "Игра запускается", "Лаунчер закрывается",
+                "Каждый раз", "Высокое",
+                new DemoSupportTechnicalInfo("1.0", "Developer", "Windows test", "1920×1080", "Кровавая", DateTimeOffset.UtcNow));
+            var created = service.CreateSupportTicket(draft, [source]);
+            Equal(true, created.Succeeded, "structured support ticket created");
+            var ticket = created.State.SupportTickets[0];
+            Equal(2, ticket.ReproductionSteps.Count, "support reproduction steps persisted");
+            Equal(1, ticket.Attachments.Count, "one support attachment recorded");
+            Equal("launcher.log", ticket.Attachments[0].FileName, "original attachment name recorded");
+            var stored = Path.Combine(paths.RootDirectory, "Support", ticket.Attachments[0].RelativePath);
+            Equal(true, File.Exists(stored), "support attachment copied into local data");
+            Equal("demo log attachment", File.ReadAllText(stored), "stored attachment content preserved");
+
+            var restarted = new DemoLedgerService(ledgerRepository, TimeProvider.System, attachmentRepository);
+            Equal(1, restarted.Current.SupportTickets.Count, "support ticket survives restart");
+            Equal(ticket.Id, restarted.Current.SupportTickets[0].Id, "support ticket number survives restart");
+            Equal(1, restarted.Current.SupportTickets[0].Attachments.Count, "attachment metadata survives restart");
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
     }
 
     private static void TestDemoPromoExpiryAndPersistence()
@@ -694,6 +732,7 @@ internal static class Program
         TestFeatureViewModelState();
         TestDemoLedger();
         TestDemoPromoExpiryAndPersistence();
+        TestSupportAttachmentsPersistLocally();
         TestDemoLedgerPersistence();
         Equal(true, DemoCardValidator.IsValidCardNumber("9999 0000 0000 0004"), "accept synthetic demo card number");
         Equal(false, DemoCardValidator.IsValidCardNumber("4242 4242 4242 4242"), "reject real-network card prefix");
