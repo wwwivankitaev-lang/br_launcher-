@@ -15,5 +15,6 @@
     <Compile Include="..\..\src\BloodrusherLauncher\PreparedMinecraftSkin.cs" Link="PreparedMinecraftSkin.cs" />
     <Compile Include="..\..\src\BloodrusherLauncher\MinecraftSkinViewer.cs" Link="MinecraftSkinViewer.cs" />
     <Compile Include="..\..\src\BloodrusherLauncher\Shell\PageViewCache.cs" Link="PageViewCache.cs" />
+    <Compile Include="..\..\src\BloodrusherLauncher\Editor\EditorConfigurationStore.cs" Link="EditorConfigurationStore.cs" />
   </ItemGroup>
 </Project>
