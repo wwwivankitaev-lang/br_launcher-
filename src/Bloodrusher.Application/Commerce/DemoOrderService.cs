@@ -24,6 +24,37 @@ public sealed class DemoOrderService : IDemoOrderService
             state = DemoCommerceSnapshot.Default;
             PersistenceError = ex.Message;
         }
+
+        // The local demo provider has no remote intent to resume after restart.
+        // Resolve its orphaned attempts immediately so users can safely retry.
+        var interrupted = state.Orders.Where(x => x.Status is DemoOrderStatus.Pending or DemoOrderStatus.Processing).ToArray();
+        if (interrupted.Length > 0)
+        {
+            var interruptedIds = interrupted.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
+            var now = timeProvider.GetUtcNow();
+            var recoveredOrders = state.Orders.Select(x => interruptedIds.Contains(x.Id)
+                ? x with
+                {
+                    Status = x.ExpiresAt <= now ? DemoOrderStatus.Expired : DemoOrderStatus.Failed,
+                    CompletedAt = now,
+                    FailureReason = x.ExpiresAt <= now ? null : "Демо-сессия завершилась. Можно начать новую попытку."
+                } : x).ToArray();
+            var recoveredAttempts = state.Attempts.Select(x => interruptedIds.Contains(x.OrderId) &&
+                x.Status == ProviderPaymentStatus.Pending
+                ? x with { Status = x.ExpiresAt <= now ? ProviderPaymentStatus.Expired : ProviderPaymentStatus.Failed }
+                : x).ToArray();
+            var recovered = state with { Orders = recoveredOrders, Attempts = recoveredAttempts };
+            try
+            {
+                repository.Save(recovered);
+                state = recovered;
+                PersistenceError = null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException)
+            {
+                PersistenceError = ex.Message;
+            }
+        }
     }
 
     public string? PersistenceError { get; private set; }
