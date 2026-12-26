@@ -3,7 +3,40 @@ namespace Bloodrusher.Application.Demo;
 public sealed record DemoTransaction(string Id, string Kind, string Description, int Amount, DateTimeOffset CreatedAt);
 
 public sealed record DemoNotification(string Id, string Title, string Body, DateTimeOffset CreatedAt, bool IsRead);
-public sealed record DemoSupportTicket(string Id, string Category, string Description, string? AttachmentName, string Status, DateTimeOffset CreatedAt);
+public sealed record DemoPromoActivation(string Id, string Code, int BrReward, DateTimeOffset ActivatedAt, DateTimeOffset ExpiresAtUtc);
+
+public sealed record DemoSupportAttachment(string FileName, string RelativePath, long Length, string MediaType);
+
+public sealed record DemoSupportTechnicalInfo(
+    string LauncherVersion,
+    string BuildType,
+    string WindowsVersion,
+    string ScreenResolution,
+    string Theme,
+    DateTimeOffset CapturedAt);
+
+public sealed record DemoSupportTicket(string Id, string Category, string Description, string? AttachmentName, string Status, DateTimeOffset CreatedAt)
+{
+    public string Title { get; init; } = "Обращение";
+    public IReadOnlyList<string> ReproductionSteps { get; init; } = [];
+    public string ExpectedResult { get; init; } = "";
+    public string ActualResult { get; init; } = "";
+    public string Frequency { get; init; } = "";
+    public string Impact { get; init; } = "";
+    public IReadOnlyList<DemoSupportAttachment> Attachments { get; init; } = [];
+    public DemoSupportTechnicalInfo? TechnicalInfo { get; init; }
+}
+
+public sealed record DemoSupportTicketDraft(
+    string Title,
+    string Category,
+    string Description,
+    IReadOnlyList<string> ReproductionSteps,
+    string ExpectedResult,
+    string ActualResult,
+    string Frequency,
+    string Impact,
+    DemoSupportTechnicalInfo TechnicalInfo);
 public sealed record DemoSession(string Id, string Device, string Location, bool IsCurrent, DateTimeOffset LastActive);
 public sealed record DemoActivityEvent(string Id, string Description, DateTimeOffset CreatedAt);
 
@@ -23,7 +56,7 @@ public sealed record DemoAccount
 
 public sealed record DemoLedger
 {
-    public const int CurrentSchemaVersion = 2;
+    public const int CurrentSchemaVersion = 3;
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
     public int Balance { get; init; } = 500;
     public bool BattlePassOwned { get; init; }
@@ -34,6 +67,7 @@ public sealed record DemoLedger
     public IReadOnlyList<DemoActivityEvent> Activity { get; init; } = [];
     public IReadOnlyList<DemoTransaction> Transactions { get; init; } = [];
     public IReadOnlyList<string> UsedPromoCodes { get; init; } = [];
+    public IReadOnlyList<DemoPromoActivation> PromoActivations { get; init; } = [];
 
     public DemoLedger Normalize()
     {
@@ -56,7 +90,20 @@ public sealed record DemoLedger
             Transactions = (Transactions ?? []).Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Id) &&
                 !string.IsNullOrWhiteSpace(x.Kind) && !string.IsNullOrWhiteSpace(x.Description)).Take(500).ToArray(),
             UsedPromoCodes = (UsedPromoCodes ?? []).Where(x => !string.IsNullOrWhiteSpace(x))
-                .Select(x => x.Trim().ToUpperInvariant()).Distinct(StringComparer.Ordinal).Take(100).ToArray()
+                .Select(x => x.Trim().ToUpperInvariant()).Distinct(StringComparer.Ordinal).Take(100).ToArray(),
+            PromoActivations = (PromoActivations ?? []).Where(x => x is not null &&
+                !string.IsNullOrWhiteSpace(x.Id) && !string.IsNullOrWhiteSpace(x.Code) && x.BrReward > 0)
+                .Take(100).ToArray(),
+            SupportTickets = (SupportTickets ?? []).Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Id) &&
+                !string.IsNullOrWhiteSpace(x.Category) && !string.IsNullOrWhiteSpace(x.Description))
+                .Select(x => x with
+                {
+                    Title = string.IsNullOrWhiteSpace(x.Title) ? "Обращение" : x.Title.Trim(),
+                    ReproductionSteps = (x.ReproductionSteps ?? []).Where(s => !string.IsNullOrWhiteSpace(s)).Take(50).ToArray(),
+                    Attachments = (x.Attachments ?? []).Where(a => a is not null &&
+                        !string.IsNullOrWhiteSpace(a.FileName) && !string.IsNullOrWhiteSpace(a.RelativePath) && a.Length >= 0)
+                        .Take(10).ToArray()
+                }).Take(200).ToArray()
         };
     }
 
@@ -95,6 +142,7 @@ public interface IDemoLedgerService
     DemoOperationResult BuyCoinPack(string productId, int coins, int price);
     DemoOperationResult CreditPurchasedBr(string orderId, int amount);
     DemoOperationResult ApplyPromoCode(string code);
+    DemoOperationResult CreateSupportTicket(DemoSupportTicketDraft draft, IReadOnlyList<string> attachmentSourcePaths);
     DemoOperationResult PurchaseBattlePass(int price);
     DemoOperationResult ChangePassword(string newPassword, string confirmation);
     DemoOperationResult BeginEmailChange(string email);
@@ -224,10 +272,22 @@ public sealed class DemoLedgerService : IDemoLedgerService
             var normalized = (code ?? string.Empty).Trim().ToUpperInvariant();
             if (normalized.Length is < 3 or > 32) return DemoOperationResult.Failure("Введите корректный промокод.", current);
             if (current.UsedPromoCodes.Contains(normalized, StringComparer.Ordinal)) return DemoOperationResult.Failure("Этот промокод уже использован.", current);
-            var amount = normalized switch { "BRWELCOME" => 250, "BLOOD100" => 100, _ => 0 };
-            if (amount == 0) return DemoOperationResult.Failure("Промокод не найден.", current);
-            return Commit(current with { Balance = current.Balance + amount, UsedPromoCodes = current.UsedPromoCodes.Append(normalized).ToArray(),
-                Transactions = Add(current, "Промокод", normalized, amount) }, $"Промокод применён: +{amount} BR.");
+            var promo = DemoPromoCodeCatalog.Find(normalized);
+            if (promo is null) return DemoOperationResult.Failure("Промокод не найден.", current);
+            var now = timeProvider.GetUtcNow();
+            if (now > promo.ExpiresAtUtc)
+                return DemoOperationResult.Failure("Срок действия промокода истёк.", current);
+            if ((long)current.Balance + promo.BrReward > 1_000_000_000)
+                return DemoOperationResult.Failure("Достигнут лимит демонстрационного баланса.", current);
+            var activation = new DemoPromoActivation(Guid.NewGuid().ToString("N"), promo.Code,
+                promo.BrReward, now, promo.ExpiresAtUtc);
+            return Commit(current with
+            {
+                Balance = current.Balance + promo.BrReward,
+                UsedPromoCodes = current.UsedPromoCodes.Append(promo.Code).ToArray(),
+                PromoActivations = new[] { activation }.Concat(current.PromoActivations).Take(100).ToArray(),
+                Transactions = Add(current, "Промокод", promo.Code, promo.BrReward)
+            }, $"Промокод применён: +{promo.BrReward:N0} BR.");
         }
     }
 
