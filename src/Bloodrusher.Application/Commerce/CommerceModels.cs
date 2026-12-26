@@ -73,7 +73,8 @@ public sealed record DemoOrder(
     DemoOrderStatus Status,
     string? PaymentAttemptId,
     string? FailureReason,
-    long? BrAmount = null);
+    long? BrAmount = null,
+    int? BrBalanceBefore = null);
 
 public sealed record DemoPurchase(
     string Id,
@@ -178,6 +179,7 @@ public interface IDemoCheckoutService
     CommerceResult<DemoOrder> CreateOrder(string productId);
     Task<CommerceResult<DemoOrder>> BeginPaymentAsync(string orderId, string paymentMethodId, CancellationToken cancellationToken = default);
     Task<CommerceResult<DemoOrder>> SimulatePaymentAsync(string orderId, string paymentAttemptId, DemoPaymentOutcome outcome, CancellationToken cancellationToken = default);
+    Task<CommerceResult<DemoOrder>> CheckPaymentStatusAsync(string orderId, CancellationToken cancellationToken = default);
     Task<CommerceResult<DemoOrder>> CancelAsync(string orderId, CancellationToken cancellationToken = default);
     Task<CommerceResult<DemoOrder>> RetryAsync(string orderId, string paymentMethodId, CancellationToken cancellationToken = default);
 }
