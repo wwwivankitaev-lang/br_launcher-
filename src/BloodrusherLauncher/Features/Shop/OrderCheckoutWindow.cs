@@ -275,7 +275,7 @@ public sealed class OrderCheckoutWindow : Window
         if (method?.Id == "sbp")
         {
             var qr = DemoQr(order.Id);
-            qr.HorizontalAlignment = HorizontalAlignment.Center;
+            if (qr is FrameworkElement qrElement) qrElement.HorizontalAlignment = HorizontalAlignment.Center;
             body.Children.Add(Card(qr, new Thickness(12)));
             var note = T("ДЕМО QR · НЕ СКАНИРОВАТЬ · НЕ СОДЕРЖИТ ПЛАТЁЖНЫХ РЕКВИЗИТОВ", 10, true, "#FFFF7580");
             note.TextAlignment = TextAlignment.Center;
@@ -502,7 +502,7 @@ public sealed class OrderCheckoutWindow : Window
         Render();
     }
 
-    private async void CheckExpiryAsync()
+    private async Task CheckExpiryAsync()
     {
         if (order is null || screen != Screen.Payment) { expiryTimer.Stop(); return; }
         var remaining = order.ExpiresAt - DateTimeOffset.UtcNow;
