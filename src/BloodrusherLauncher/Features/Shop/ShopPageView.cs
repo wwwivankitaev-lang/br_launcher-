@@ -550,9 +550,13 @@ private void RenderShopCategory()
             "priv-legend", "pass-season-1", "coins-500", "surprise-kit", "priv-premium",
             "coins-1000", "builder-kit", "priv-vip", "coins-5000", "explorer-kit", "priv-elite", "case-key"
         };
-        var products = category == "Главная"
-            ? commerce.Products.Where(x => homeIds.Contains(x.Id)).ToArray()
-            : commerce.Products.Where(x => x.Category == category).ToArray();
+        var products = category switch
+        {
+            "Главная" => commerce.Products.Where(x => homeIds.Contains(x.Id)).ToArray(),
+            "Привилегии" => commerce.Products.Where(x => x.Category == "Привилегия").ToArray(),
+            "Другое" => commerce.Products.Where(x => x.Category is not ("Привилегия" or "Боевой пропуск" or "Коины")).ToArray(),
+            _ => commerce.Products.Where(x => x.Category == category).ToArray()
+        };
         if (products.Length == 0)
         {
             shopContent.Children.Add(C(T("В этой категории пока нет товаров.", 12), new Thickness(14), hover: false));
