@@ -42,6 +42,8 @@ public sealed class LauncherPageContext
     public required Action<string> Navigate { get; init; }
     public required Action<string> OpenCheckout { get; init; }
     public required Action OpenOrderHistory { get; init; }
+    public required Action OpenCoinTopUp { get; init; }
+    public required Action RefreshAccountBalance { get; init; }
     public required Action<string, string> ShowModal { get; init; }
     public required Action RefreshPageLayout { get; init; }
     /// <summary>
