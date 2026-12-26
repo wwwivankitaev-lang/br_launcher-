@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.TryAddSingleton<ICharacterRepository, JsonCharacterRepository>();
         services.TryAddSingleton<ILauncherSettingsRepository, JsonLauncherSettingsRepository>();
         services.TryAddSingleton<IDemoLedgerRepository, JsonDemoLedgerRepository>();
+        services.TryAddSingleton<IDemoSupportAttachmentRepository, JsonDemoSupportAttachmentRepository>();
         services.TryAddSingleton<IDemoCommerceRepository, JsonDemoCommerceRepository>();
         services.TryAddSingleton<ILoggerProvider, FileLoggerProvider>();
 
