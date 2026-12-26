@@ -8,6 +8,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Bloodrusher.Application.Features;
+using Bloodrusher.Application.Demo;
 
 namespace BloodrusherLauncher;
 
@@ -15,14 +16,17 @@ public sealed class ShopPageView : UserControl
 {
     private readonly LauncherPageContext context;
     private readonly ShopPageViewModel viewModel;
+    private readonly IDemoLedgerService ledger;
+    private TextBlock? balanceText;
     private Grid? shopLayoutGrid;
     private ScrollViewer? shopProductsScroll;
     private StackPanel? shopContent;
 
-    public ShopPageView(LauncherPageContext context, ShopPageViewModel viewModel)
+    public ShopPageView(LauncherPageContext context, ShopPageViewModel viewModel, IDemoLedgerService ledger)
     {
         this.context = context ?? throw new ArgumentNullException(nameof(context));
         this.viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        this.ledger = ledger ?? throw new ArgumentNullException(nameof(ledger));
         DataContext = viewModel;
         Build();
     }
@@ -62,6 +66,20 @@ public sealed class ShopPageView : UserControl
     }
     private void ApplySixteenByNine(FrameworkElement element) => context.ApplySixteenByNine(element);
     private void ToastMsg(string message) => context.Notify(message);
+    private void RunLedger(Func<DemoOperationResult> action)
+    {
+        var result = action();
+        if (balanceText is not null) balanceText.Text = result.State.Balance.ToString("N0") + " BR";
+        ToastMsg(result.Message);
+    }
+
+    private void ShowTransactionHistory()
+    {
+        var items = ledger.Current.Transactions;
+        var body = items.Count == 0 ? "Операций пока нет." : string.Join(Environment.NewLine, items.Take(30).Select(x =>
+            $"{x.CreatedAt.ToLocalTime():dd.MM.yyyy HH:mm} · {x.Kind}: {x.Description} ({(x.Amount > 0 ? "+" : "")}{x.Amount} BR)"));
+        context.ShowModal("История операций", body);
+    }
     private void OpenDetails(string title, string body, string? key = null) => context.OpenDetails(title, body, key);
 
     private void Build()
@@ -96,7 +114,7 @@ public sealed class ShopPageView : UserControl
         promo.Text = viewModel.PromoCode;
         promo.TextChanged += (_, _) => viewModel.PromoCode = promo.Text;
         var promoAction = B("Активировать", (s,e) =>
-            ToastMsg(string.IsNullOrWhiteSpace(viewModel.PromoCode) ? "Введите промокод" : "Промокод не найден (демо)"));
+            RunLedger(() => ledger.ApplyPromoCode(viewModel.PromoCode));
         promoAction.Margin = new Thickness(0);
         promoAction.MinWidth = 94;
         var promoRow = new Grid { Margin = new Thickness(0, 5, 0, 0) };
@@ -108,9 +126,10 @@ public sealed class ShopPageView : UserControl
 
         var accountPanel = S(
             T("БАЛАНС АККАУНТА", 9, true, "#FFE05A64"),
-            T("2 750 BR", 25, true),
+            balanceText = T(ledger.Current.Balance.ToString("N0") + " BR", 25, true),
             T("Баланс демонстрационный", 8, false, "#FFB8ADB5"),
-            B("＋ Пополнить баланс", (s,e) => ToastMsg("Пополнение баланса пока не подключено.")),
+            B("＋ Демо-пополнение +250 BR", (s,e) => RunLedger(() => ledger.TopUp(250))),
+            B("История операций", (s,e) => ShowTransactionHistory()),
             new Border { Height = 1, Background = line, Margin = new Thickness(0, 7, 0, 7) },
             T("ПРОМОКОД", 10, true, "#FFE05A64"),
             T("Введите промокод для активации", 9, false, "#FFB8ADB5"),
@@ -510,13 +529,13 @@ private Border CreateBattlePassBanner()
         return pass;
     }
 
-private Border CreateShopProductCard(string name, string description, string price, string art)
+private Border CreateShopProductCard(string name, string description, int price, string art)
     {
         const double radius = 12;
         var imageCopy = S(
             T(description.ToUpperInvariant(), 8, true, "#FFE32636", shadow: true, lineHeightMultiplier: 1.2),
             T(name, 16, true, shadow: true, lineHeightMultiplier: 1.2),
-            T(price, 13, true, shadow: true, lineHeightMultiplier: 1.2));
+            T(price.ToString("N0") + " BR", 13, true, shadow: true, lineHeightMultiplier: 1.2));
         imageCopy.Margin = new Thickness(14, 12, 10, 10);
         imageCopy.VerticalAlignment = VerticalAlignment.Top;
         imageCopy.HorizontalAlignment = HorizontalAlignment.Left;
@@ -528,7 +547,7 @@ private Border CreateShopProductCard(string name, string description, string pri
         actions.ColumnDefinitions.Add(new ColumnDefinition());
         actions.ColumnDefinitions.Add(new ColumnDefinition());
         var details = B("Подробнее", (s,e) => OpenDetails(name, description + ". Демонстрационная карточка товара.", "product-detail:" + name));
-        var buy = B("Купить", (s,e) => ToastMsg("Покупка товара «" + name + "» пока не подключена."));
+        var buy = B("Купить", (s,e) => RunLedger(() => ledger.Purchase(name, name, price)));
         details.Margin = new Thickness(0, 0, 4, 0);
         buy.Margin = new Thickness(4, 0, 0, 0);
         details.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -559,34 +578,11 @@ private void RenderShopCategory()
         shopContent.Children.Clear();
         shopContent.Children.Add(T(viewModel.SelectedCategory == "Главная" ? "Популярные товары" : viewModel.SelectedCategory, 15, true));
         var products = viewModel.SelectedCategory switch {
-            "Привилегии" => new[] {
-                ("LEGEND", "Привилегия", "1 499 ₽"), ("PREMIUM", "Привилегия", "899 ₽"),
-                ("VIP", "Привилегия", "499 ₽"), ("ELITE", "Привилегия", "699 ₽"),
-                ("HERO", "Привилегия", "1 999 ₽"), ("ULTRA", "Привилегия", "2 499 ₽"),
-                ("START", "Привилегия", "199 ₽"), ("TITAN", "Привилегия", "3 499 ₽")
-            },
-            "Боевой пропуск" => new[] {
-                ("BATTLE PASS", "Сезонный пропуск", "249 ₽"), ("BATTLE PASS PLUS", "Премиум-набор", "399 ₽")
-            },
-            "Коины" => new[] {
-                ("500 BR", "Игровая валюта", "149 ₽"), ("1 000 BR", "Игровая валюта", "249 ₽"),
-                ("2 500 BR", "Игровая валюта", "499 ₽"), ("5 000 BR", "Игровая валюта", "799 ₽"),
-                ("10 000 BR", "Игровая валюта", "1 399 ₽"), ("25 000 BR", "Игровая валюта", "2 999 ₽"),
-                ("50 000 BR", "Игровая валюта", "4 999 ₽"), ("100 000 BR", "Игровая валюта", "8 999 ₽")
-            },
-            "Другое" => new[] {
-                ("Сюрпризный набор", "Набор предметов", "299 ₽"), ("Набор строителя", "Набор предметов", "199 ₽"),
-                ("Набор исследователя", "Набор предметов", "349 ₽"), ("Набор коллекционера", "Набор предметов", "599 ₽"),
-                ("Ключ от кейса", "Ключи и контейнеры", "79 ₽"), ("Большой набор", "Набор предметов", "799 ₽")
-            },
-            _ => new[] {
-                ("LEGEND", "Привилегия", "1 499 ₽"), ("BATTLE PASS", "Боевой пропуск", "249 ₽"),
-                ("500 BR", "Коины", "149 ₽"), ("Сюрпризный набор", "Набор предметов", "299 ₽"),
-                ("PREMIUM", "Привилегия", "899 ₽"), ("1 000 BR", "Коины", "249 ₽"),
-                ("Набор строителя", "Набор предметов", "199 ₽"), ("VIP", "Привилегия", "499 ₽"),
-                ("5 000 BR", "Коины", "799 ₽"), ("Набор исследователя", "Набор предметов", "349 ₽"),
-                ("ELITE", "Привилегия", "699 ₽"), ("Ключ от кейса", "Ключи и контейнеры", "79 ₽")
-            }
+            "Привилегии" => new[] { ("LEGEND", "Привилегия", 1499), ("PREMIUM", "Привилегия", 899), ("VIP", "Привилегия", 499), ("ELITE", "Привилегия", 699), ("HERO", "Привилегия", 1999), ("ULTRA", "Привилегия", 2499), ("START", "Привилегия", 199), ("TITAN", "Привилегия", 3499) },
+            "Боевой пропуск" => new[] { ("BATTLE PASS", "Сезонный пропуск", 249), ("BATTLE PASS PLUS", "Премиум-набор", 399) },
+            "Коины" => new[] { ("500 BR", "Игровая валюта", 149), ("1 000 BR", "Игровая валюта", 249), ("2 500 BR", "Игровая валюта", 499), ("5 000 BR", "Игровая валюта", 799), ("10 000 BR", "Игровая валюта", 1399), ("25 000 BR", "Игровая валюта", 2999), ("50 000 BR", "Игровая валюта", 4999), ("100 000 BR", "Игровая валюта", 8999) },
+            "Другое" => new[] { ("Сюрпризный набор", "Набор предметов", 299), ("Набор строителя", "Набор предметов", 199), ("Набор исследователя", "Набор предметов", 349), ("Набор коллекционера", "Набор предметов", 599), ("Ключ от кейса", "Ключи и контейнеры", 79), ("Большой набор", "Набор предметов", 799) },
+            _ => new[] { ("LEGEND", "Привилегия", 1499), ("BATTLE PASS", "Боевой пропуск", 249), ("500 BR", "Коины", 149), ("Сюрпризный набор", "Набор предметов", 299), ("PREMIUM", "Привилегия", 899), ("1 000 BR", "Коины", 249), ("Набор строителя", "Набор предметов", 199), ("VIP", "Привилегия", 499), ("5 000 BR", "Коины", 799), ("Набор исследователя", "Набор предметов", 349), ("ELITE", "Привилегия", 699), ("Ключ от кейса", "Ключи и контейнеры", 79) }
         };
         var grid = ResponsiveGrid(4, 2, 1);
         foreach (var p in products)
