@@ -530,6 +530,31 @@ internal static class Program
         Equal(false, profile.IsDropdownOpen, "resetting home does not change profile");
     }
 
+    private static void TestDemoLedgerPersistence()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "BloodrusherDemoLedgerTests", Guid.NewGuid().ToString("N"));
+        var repository = new JsonDemoLedgerRepository(new TestAppPaths(root));
+        try
+        {
+            var service = new DemoLedgerService(repository, TimeProvider.System);
+            Equal(true, service.TopUp(5).Succeeded, "first demo ledger save");
+            Equal(true, service.TopUp(6).Succeeded, "second demo ledger save");
+            Equal(true, service.ChangePassword("never-persist-this", "never-persist-this").Succeeded, "demo password update");
+            var path = Path.Combine(root, "Settings", "demo-ledger.json");
+            Equal(false, File.ReadAllText(path).Contains("never-persist-this", StringComparison.Ordinal), "password text is not persisted");
+            File.WriteAllText(path, "{ damaged");
+            var recovered = repository.Load();
+            Equal(511, recovered.Balance, "demo ledger restores latest backup");
+            Equal(true, File.ReadAllText(path).Contains("Balance", StringComparison.Ordinal), "recovery repairs primary json");
+        }
+        finally
+        {
+            try { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+
     private static void TestDemoLedger()
     {
         var repository = new MemoryDemoLedgerRepository();
@@ -584,6 +609,7 @@ internal static class Program
         TestPageViewCacheOwnership();
         TestFeatureViewModelState();
         TestDemoLedger();
+        TestDemoLedgerPersistence();
 
         // Verify the new application foundation can be composed without WPF views.
         var viewModel = new TestViewModel();
