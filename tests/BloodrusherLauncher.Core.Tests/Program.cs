@@ -258,11 +258,11 @@ internal static class Program
 
     private static void TestAccountScrollRouting()
     {
-        Equal(0.0, AccountPageView.GetWheelTarget(100, 120, 500), "scroll up clamps at top");
-        Equal(220.0, AccountPageView.GetWheelTarget(100, -120, 500), "scroll down advances content");
-        Equal(500.0, AccountPageView.GetWheelTarget(490, -120, 500), "scroll down clamps at bottom");
-        Equal(0.0, AccountPageView.GetWheelTarget(20, -120, 0), "non-scrollable child yields to parent");
-        Equal(0.0, AccountPageView.GetWheelTarget(double.NaN, 10, 500), "invalid scroll offset is safe");
+        Equal(0.0, ResponsiveMetrics.GetScrollTarget(100, 120, 500), "scroll up clamps at top");
+        Equal(220.0, ResponsiveMetrics.GetScrollTarget(100, -120, 500), "scroll down advances content");
+        Equal(500.0, ResponsiveMetrics.GetScrollTarget(490, -120, 500), "scroll down clamps at bottom");
+        Equal(0.0, ResponsiveMetrics.GetScrollTarget(20, -120, 0), "non-scrollable child yields to parent");
+        Equal(0.0, ResponsiveMetrics.GetScrollTarget(double.NaN, 10, 500), "invalid scroll offset is safe");
     }
 
     private sealed class TestAppPaths(string rootDirectory) : IAppPaths
