@@ -11,6 +11,6 @@ public sealed class DemoPurchaseService : IDemoPurchaseService
             return null;
         return new DemoPurchase("purchase:" + order.Id, order.Id, order.ProductId, order.ProductName,
             order.ProductCategory, order.ImageKey, order.AmountMinorUnits, order.CurrencyCode,
-            purchasedAt, "Приобретено (демо)");
+            purchasedAt, "Приобретено (демо)", order.BrAmount);
     }
 }
