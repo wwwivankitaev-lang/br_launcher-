@@ -145,7 +145,10 @@ public sealed class ShopPageView : UserControl
         Grid.SetColumn(activatePromo, 1);
         promoRow.Children.Add(activatePromo);
         accountPanel.Children.Add(promoRow);
-        accountPanel.Children.Add(T("Тестовые коды: BRWELCOME, BLOOD100, WINTER500", 9, false, "#FFB8ADB5"));
+        var activePromos = DemoPromoCodeCatalog.Codes.Where(x => x.ExpiresAtUtc >= DateTimeOffset.UtcNow).ToArray();
+        accountPanel.Children.Add(T("Коды: " + string.Join(" · ", activePromos.Select(x =>
+            x.Code + " +" + x.BrReward.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) +
+            " BR до " + x.ExpiresAtUtc.ToLocalTime().ToString("dd.MM.yyyy"))), 9, false, "#FFB8ADB5"));
         promoHistoryText = T("", 9, false, "#FFB8ADB5");
         accountPanel.Children.Add(promoHistoryText);
         RefreshAccountBalance();
