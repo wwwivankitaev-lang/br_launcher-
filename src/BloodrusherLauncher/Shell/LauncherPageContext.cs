@@ -55,6 +55,7 @@ public sealed class LauncherPageContext
     public required Action EnsureLocalCharactersLoaded { get; init; }
     public required Action HandlePlayClick { get; init; }
     public required Func<string> LauncherVersionLabel { get; init; }
+    public required Func<string> CurrentTheme { get; init; }
     public required Func<bool> IsCarouselEditingLocked { get; init; }
     public required Action UpdateHomeSlideEditor { get; init; }
     public required Action<Border, int> ApplyCarouselSlideSettings { get; init; }
