@@ -6,7 +6,7 @@ namespace BloodrusherLauncher;
 public partial class MainWindow
 {
     private void Shop()
-        => PageContent.Children.Add(new ShopPageView(pageContext, shopPageViewModel, demoCheckoutService));
+        => PageContent.Children.Add(new ShopPageView(pageContext, shopPageViewModel, demoCheckoutService, demoLedgerService));
 
     private void OpenCheckout(string productId)
     {
