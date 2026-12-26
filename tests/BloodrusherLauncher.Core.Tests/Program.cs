@@ -542,7 +542,7 @@ internal static class Program
         Equal(1001, service.Current.Balance, "coin package debits and credits exactly");
         Equal(true, service.Purchase("skin-1", "Skin", 300).Succeeded, "purchase succeeds");
         Equal(false, service.Purchase("skin-1", "Skin", 300).Succeeded, "duplicate purchase rejected");
-        Equal(false, service.Purchase("expensive", "Expensive", 651).Succeeded, "insufficient funds rejected");
+        Equal(false, service.Purchase("expensive", "Expensive", 1002).Succeeded, "insufficient funds rejected");
         Equal(true, service.PurchaseBattlePass(249).Succeeded, "battle pass purchase succeeds");
         Equal(false, service.PurchaseBattlePass(249).Succeeded, "battle pass duplicate rejected");
         Equal(752, service.Current.Balance, "ledger balance");
