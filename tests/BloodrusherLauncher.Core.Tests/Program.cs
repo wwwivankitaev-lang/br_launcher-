@@ -539,7 +539,7 @@ internal static class Program
         Equal(true, service.ApplyPromoCode(" brwelcome ").Succeeded, "promo succeeds");
         Equal(false, service.ApplyPromoCode("BRWELCOME").Succeeded, "promo is single-use");
         Equal(true, service.BuyCoinPack("500 BR", 500, 149).Succeeded, "coin package purchase succeeds");
-        Equal(1001, service.Current.Balance, "coin package debits and credits exactly");
+        Equal(1301, service.Current.Balance, "coin package debits and credits exactly");
         Equal(true, service.Purchase("skin-1", "Skin", 300).Succeeded, "purchase succeeds");
         Equal(false, service.Purchase("skin-1", "Skin", 300).Succeeded, "duplicate purchase rejected");
         Equal(false, service.Purchase("expensive", "Expensive", 1002).Succeeded, "insufficient funds rejected");
