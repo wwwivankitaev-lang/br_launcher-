@@ -232,6 +232,8 @@ public partial class MainWindow : Window
             Navigate = page => Navigate(page),
             OpenCheckout = productId => OpenCheckout(productId),
             OpenOrderHistory = () => OpenOrderHistory(),
+            OpenCoinTopUp = () => OpenCoinTopUp(),
+            RefreshAccountBalance = () => RefreshShopAccountBalance(),
             ShowModal = (title, message) => ShowModal(title, message),
             GetHomeCharacterSelector = () => GetHomeCharacterSelector(),
             EnsureLocalCharactersLoaded = () => EnsureLocalCharactersLoaded(),
