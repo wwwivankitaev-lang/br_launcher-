@@ -35,7 +35,11 @@ public partial class MainWindow
             return;
         }
 
-        ToastMsg("Запуск Minecraft пока не подключён.");
+        var characterName = characterService.ActiveCharacter.Name;
+        var result = demoLedgerService.RecordActivity("Демо-запуск Minecraft для персонажа " + characterName);
+        ShowModal("Демо-сессия", result.Succeeded
+            ? "Сценарий запуска для «" + characterName + "» записан в локальную активность. Эта сборка не подключается к игровому серверу."
+            : result.Message);
     }
 
     private static string GetLauncherVersionLabel()
