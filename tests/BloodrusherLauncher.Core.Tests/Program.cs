@@ -256,6 +256,15 @@ internal static class Program
         Equal("События", news.SelectedCategory, "news category changes");
     }
 
+    private static void TestAccountScrollRouting()
+    {
+        Equal(0.0, AccountPageView.GetWheelTarget(100, 120, 500), "scroll up clamps at top");
+        Equal(220.0, AccountPageView.GetWheelTarget(100, -120, 500), "scroll down advances content");
+        Equal(500.0, AccountPageView.GetWheelTarget(490, -120, 500), "scroll down clamps at bottom");
+        Equal(0.0, AccountPageView.GetWheelTarget(20, -120, 0), "non-scrollable child yields to parent");
+        Equal(0.0, AccountPageView.GetWheelTarget(double.NaN, 10, 500), "invalid scroll offset is safe");
+    }
+
     private sealed class TestAppPaths(string rootDirectory) : IAppPaths
     {
         public string RootDirectory { get; } = rootDirectory;
@@ -737,6 +746,7 @@ internal static class Program
         TestMinecraftSkinHeaderValidation();
         TestPageViewCacheOwnership();
         TestFeatureViewModelState();
+        TestAccountScrollRouting();
         TestDemoLedger();
         TestDemoPromoExpiryAndPersistence();
         TestSupportAttachmentsPersistLocally();
