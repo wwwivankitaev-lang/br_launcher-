@@ -256,6 +256,11 @@ public sealed class AccountPageView : UserControl
 
     private void BuildActivitySection()
     {
+        // Put the report form first so the About-page support shortcut lands on
+        // the actual form instead of making the user scroll past notifications.
+        BuildSupportForm();
+        BuildSupportHistory();
+
         var notifications = new StackPanel();
         notifications.Children.Add(T($"Уведомления · непрочитанных: {ledger.Current.Notifications.Count(x => !x.IsRead)}", 13, true));
         var actions = new StackPanel { Orientation = Orientation.Horizontal };
@@ -265,9 +270,6 @@ public sealed class AccountPageView : UserControl
         notifications.Children.Add(actions);
         BuildNotificationList(notifications, false);
         sectionContent.Children.Add(Card(notifications));
-
-        BuildSupportForm();
-        BuildSupportHistory();
 
         var activity = new StackPanel();
         activity.Children.Add(T("Журнал активности", 13, true));
