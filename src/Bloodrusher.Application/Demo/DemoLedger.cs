@@ -36,7 +36,23 @@ public sealed record DemoSupportTicketDraft(
     string ActualResult,
     string Frequency,
     string Impact,
-    DemoSupportTechnicalInfo TechnicalInfo);
+    DemoSupportTechnicalInfo TechnicalInfo)
+{
+    public static IReadOnlyList<string> SupportedCategories { get; } =
+    [
+        "Интерфейс и дизайн",
+        "Кнопки и взаимодействия",
+        "Профиль и персонажи",
+        "Скины и 3D-просмотр",
+        "Магазин и покупки",
+        "Аккаунт и безопасность",
+        "Настройки",
+        "Производительность и зависания",
+        "Вылеты и запуск",
+        "Другое",
+        "Предложение"
+    ];
+}
 public sealed record DemoSession(string Id, string Device, string Location, bool IsCurrent, DateTimeOffset LastActive);
 public sealed record DemoActivityEvent(string Id, string Description, DateTimeOffset CreatedAt);
 
@@ -415,7 +431,7 @@ public sealed class DemoLedgerService : IDemoLedgerService
             var title = (draft.Title ?? string.Empty).Trim();
             if (title.Length is < 3 or > 120)
                 return DemoOperationResult.Failure("Заголовок должен содержать от 3 до 120 символов.", current);
-            if (draft.Category is not ("Техническая проблема" or "Платёж/магазин" or "Аккаунт" or "Предложение"))
+            if (!DemoSupportTicketDraft.SupportedCategories.Contains(draft.Category, StringComparer.Ordinal))
                 return DemoOperationResult.Failure("Выберите категорию обращения.", current);
             var text = (draft.Description ?? string.Empty).Trim();
             if (text.Length is < 10 or > 4000)
