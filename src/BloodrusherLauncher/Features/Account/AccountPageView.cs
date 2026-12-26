@@ -28,22 +28,16 @@ public sealed class AccountPageView : UserControl
     private Button B(string label, RoutedEventHandler action) => context.Button(label, action, false);
     private Border Card(UIElement content) => context.Card(content, new Thickness(16), false, null, null, false);
 
-    private TextBox Input(string placeholder)
+    private void ConfigureInput(TextBox input)
     {
-        var input = new TextBox
-        {
-            Text = placeholder,
-            Margin = new Thickness(0, 4, 0, 7),
-            Padding = new Thickness(9, 7, 9, 7),
-            Background = context.Brush("#FF211820"),
-            Foreground = Brushes.White,
-            BorderBrush = context.LineBrush(),
-            BorderThickness = new Thickness(1),
-            CaretBrush = Brushes.White,
-            SelectionBrush = context.AccentBrush()
-        };
-        input.GotKeyboardFocus += (_, _) => { if (input.Text == placeholder) input.Clear(); };
-        return input;
+        input.Margin = new Thickness(0, 4, 0, 7);
+        input.Padding = new Thickness(9, 7, 9, 7);
+        input.Background = context.Brush("#FF211820");
+        input.Foreground = Brushes.White;
+        input.BorderBrush = context.LineBrush();
+        input.BorderThickness = new Thickness(1);
+        input.CaretBrush = Brushes.White;
+        input.SelectionBrush = context.AccentBrush();
     }
 
     private void Build()
@@ -72,35 +66,29 @@ public sealed class AccountPageView : UserControl
         password.Children.Add(confirmPassword);
         password.Children.Add(B("Сохранить пароль", (_, _) =>
         {
-            var result = ledger is DemoLedgerService service
-                ? service.ChangePassword(newPassword.Password, confirmPassword.Password)
-                : DemoOperationResult.Failure("Сервис аккаунта недоступен.", ledger.Current);
+            var result = ledger.ChangePassword(newPassword.Password, confirmPassword.Password);
             newPassword.Clear(); confirmPassword.Clear(); SetStatus(result.Message);
         }));
         root.Children.Add(Card(password));
 
-        email.Text = account.Email;
-        emailCode.Text = "Код из письма";
+        email.Text = account.Email; ConfigureInput(email);
+        emailCode.Text = ""; emailCode.ToolTip = "Демо-код 246810"; ConfigureInput(emailCode);
         var emailPanel = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
         emailPanel.Children.Add(T("Электронная почта", 16, true));
         emailPanel.Children.Add(email);
         emailPanel.Children.Add(emailCode);
-        emailPanel.Children.Add(B("Отправить демо-код", (_, _) => SetStatus(ledger is DemoLedgerService service
-            ? service.BeginEmailChange(email.Text).Message : "Сервис недоступен.")));
-        emailPanel.Children.Add(B("Подтвердить адрес", (_, _) => SetStatus(ledger is DemoLedgerService service
-            ? service.ConfirmEmailChange(emailCode.Text).Message : "Сервис недоступен.")));
+        emailPanel.Children.Add(B("Отправить демо-код", (_, _) => SetStatus(ledger.BeginEmailChange(email.Text).Message)));
+        emailPanel.Children.Add(B("Подтвердить адрес", (_, _) => SetStatus(ledger.ConfirmEmailChange(emailCode.Text).Message)));
         root.Children.Add(Card(emailPanel));
 
-        phone.Text = account.Phone;
-        phoneCode.Text = "Код из SMS";
+        phone.Text = account.Phone; ConfigureInput(phone);
+        phoneCode.Text = ""; phoneCode.ToolTip = "Демо-код 135790"; ConfigureInput(phoneCode);
         var phonePanel = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
         phonePanel.Children.Add(T("Телефон", 16, true));
         phonePanel.Children.Add(phone);
         phonePanel.Children.Add(phoneCode);
-        phonePanel.Children.Add(B("Отправить демо-SMS", (_, _) => SetStatus(ledger is DemoLedgerService service
-            ? service.BeginPhoneChange(phone.Text).Message : "Сервис недоступен.")));
-        phonePanel.Children.Add(B("Подтвердить номер", (_, _) => SetStatus(ledger is DemoLedgerService service
-            ? service.ConfirmPhoneChange(phoneCode.Text).Message : "Сервис недоступен.")));
+        phonePanel.Children.Add(B("Отправить демо-SMS", (_, _) => SetStatus(ledger.BeginPhoneChange(phone.Text).Message)));
+        phonePanel.Children.Add(B("Подтвердить номер", (_, _) => SetStatus(ledger.ConfirmPhoneChange(phoneCode.Text).Message)));
         root.Children.Add(Card(phonePanel));
 
         var security = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
@@ -108,9 +96,8 @@ public sealed class AccountPageView : UserControl
         security.Children.Add(T(account.TwoFactorEnabled ? "2FA включена · демо-режим" : "2FA выключена", 12));
         security.Children.Add(B(account.TwoFactorEnabled ? "Выключить 2FA" : "Включить 2FA", (_, _) =>
         {
-            if (ledger is not DemoLedgerService service) { SetStatus("Сервис недоступен."); return; }
             var enable = !ledger.Current.Account.TwoFactorEnabled;
-            var result = service.SetTwoFactor(enable);
+            var result = ledger.SetTwoFactor(enable);
             SetStatus(result.Message);
             if (enable && result.Succeeded)
                 context.ShowModal("Коды восстановления", string.Join(Environment.NewLine, result.State.Account.RecoveryCodes));
