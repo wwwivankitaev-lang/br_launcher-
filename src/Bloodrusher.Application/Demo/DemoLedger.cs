@@ -105,6 +105,7 @@ public interface IDemoLedgerService
     DemoOperationResult MarkAllNotificationsRead();
     DemoOperationResult CreateSupportTicket(string category, string description, string? attachmentName);
     DemoOperationResult LogoutOtherSessions();
+    DemoOperationResult RecordActivity(string description);
 }
 
 public sealed class DemoLedgerService : IDemoLedgerService
@@ -320,6 +321,17 @@ public sealed class DemoLedgerService : IDemoLedgerService
             return Commit(current with { Sessions = retained }, "Другие демонстрационные сессии завершены.");
         }
     }
+    public DemoOperationResult RecordActivity(string description)
+    {
+        lock (gate)
+        {
+            var text = (description ?? string.Empty).Trim();
+            if (text.Length is < 3 or > 200)
+                return DemoOperationResult.Failure("Описание активности должно содержать от 3 до 200 символов.", current);
+            return Commit(current, text);
+        }
+    }
+
     private DemoOperationResult Commit(DemoLedger next, string message)
     {
         try
