@@ -5,14 +5,16 @@ public sealed class DemoCheckoutService : IDemoCheckoutService
 {
     private readonly IProductCatalog catalog;
     private readonly IDemoOrderService orders;
+    private readonly IDemoLedgerService ledger;
     private readonly IPaymentProvider paymentProvider;
     private readonly IDemoPaymentScenarioProvider? demoScenarioProvider;
 
-    public DemoCheckoutService(IProductCatalog catalog, IDemoOrderService orders, IPaymentProvider paymentProvider)
+    public DemoCheckoutService(IProductCatalog catalog, IDemoOrderService orders, IPaymentProvider paymentProvider, IDemoLedgerService ledger)
     {
         this.catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
         this.orders = orders ?? throw new ArgumentNullException(nameof(orders));
         this.paymentProvider = paymentProvider ?? throw new ArgumentNullException(nameof(paymentProvider));
+        this.ledger = ledger ?? throw new ArgumentNullException(nameof(ledger));
         demoScenarioProvider = paymentProvider as IDemoPaymentScenarioProvider;
     }
 
@@ -20,9 +22,12 @@ public sealed class DemoCheckoutService : IDemoCheckoutService
     public IReadOnlyList<PaymentMethodOption> PaymentMethods => paymentProvider.Methods;
     public IReadOnlyList<DemoOrder> Orders => orders.Current.Orders;
     public IReadOnlyList<DemoPurchase> Purchases => orders.Current.Purchases;
+    public IReadOnlyList<DemoPaymentAttempt> Attempts => orders.Current.Attempts;
+    public int BrBalance => ledger.Current.Balance;
     public StoreProduct? FindProduct(string productId) => catalog.Find(productId);
     public DemoOrder? FindOrder(string orderId) => orders.Current.Orders.FirstOrDefault(x => x.Id == orderId);
-    public bool IsPurchased(string productId) => orders.Current.Purchases.Any(x => x.ProductId == productId);
+    public bool IsPurchased(string productId)
+        => catalog.Find(productId)?.BrAmount is null && orders.Current.Purchases.Any(x => x.ProductId == productId);
 
     public IReadOnlyList<DemoOrder> SearchOrders(DemoOrderStatus? status, string query)
     {
