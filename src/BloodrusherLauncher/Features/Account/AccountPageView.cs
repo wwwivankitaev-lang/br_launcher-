@@ -15,6 +15,7 @@ public sealed class AccountPageView : UserControl
     private readonly TextBox phone = new();
     private readonly TextBox phoneCode = new();
     private TextBlock? status;
+    private string? attachmentPath;
 
     public AccountPageView(LauncherPageContext context, IDemoLedgerService ledger)
     {
@@ -104,6 +105,52 @@ public sealed class AccountPageView : UserControl
         }));
         root.Children.Add(Card(security));
 
+        var notifications = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+        notifications.Children.Add(T("Уведомления", 16, true));
+        notifications.Children.Add(B("Отметить все прочитанными", (_, _) => SetStatus(ledger.MarkAllNotificationsRead().Message)));
+        foreach (var item in ledger.Current.Notifications.OrderByDescending(x => x.CreatedAt).Take(20))
+        {
+            var row = new StackPanel { Margin = new Thickness(0, 5, 0, 5) };
+            row.Children.Add(T((item.IsRead ? "○ " : "● ") + item.Title, 12, true));
+            row.Children.Add(T(item.Body, 11));
+            row.Children.Add(B("Подробнее", (_, _) =>
+            {
+                context.ShowModal(item.Title, item.Body);
+                if (!item.IsRead) SetStatus(ledger.MarkNotificationRead(item.Id).Message);
+            }));
+            notifications.Children.Add(Card(row));
+        }
+        root.Children.Add(Card(notifications));
+
+        var support = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+        support.Children.Add(T("Поддержка", 16, true));
+        var category = new TextBox { Text = "Техническая проблема" }; ConfigureInput(category);
+        var description = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 88, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }; ConfigureInput(description);
+        var attachment = new TextBlock { Text = "Вложение не выбрано", Foreground = context.MutedBrush(), Margin = new Thickness(0, 4, 0, 5) };
+        support.Children.Add(T("Категория: Техническая проблема · Платёж/магазин · Аккаунт · Предложение", 10));
+        support.Children.Add(category);
+        support.Children.Add(description);
+        support.Children.Add(B("Выбрать вложение", (_, _) =>
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Выбрать файл для демо-обращения", CheckFileExists = true };
+            if (dialog.ShowDialog() == true) { attachmentPath = dialog.FileName; attachment.Text = System.IO.Path.GetFileName(attachmentPath); }
+        }));
+        support.Children.Add(attachment);
+        support.Children.Add(B("Создать обращение", (_, _) => SetStatus(ledger.CreateSupportTicket(category.Text, description.Text, attachmentPath).Message)));
+        foreach (var ticket in ledger.Current.SupportTickets.Take(10))
+            support.Children.Add(B($"{ticket.CreatedAt.ToLocalTime():dd.MM.yyyy} · {ticket.Category} · {ticket.Status}", (_, _) =>
+                context.ShowModal("Обращение " + ticket.Id.Substring(0, 8), ticket.Description + (ticket.AttachmentName is null ? "" : Environment.NewLine + "Файл: " + ticket.AttachmentName))));
+        root.Children.Add(Card(support));
+
+        var sessions = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+        sessions.Children.Add(T("Активность и сессии", 16, true));
+        foreach (var session in ledger.Current.Sessions)
+            sessions.Children.Add(T($"{session.Device} · {session.Location} · {(session.IsCurrent ? "текущая" : "активна")}", 11));
+        sessions.Children.Add(B("Завершить другие сессии", (_, _) => SetStatus(ledger.LogoutOtherSessions().Message)));
+        var history = ledger.Current.Activity.Take(25).ToArray();
+        sessions.Children.Add(B("Журнал активности", (_, _) => context.ShowModal("Журнал активности", history.Length == 0 ?
+            "Событий пока нет." : string.Join(Environment.NewLine, history.Select(x => $"{x.CreatedAt.ToLocalTime():dd.MM.yyyy HH:mm} · {x.Description}")))));
+        root.Children.Add(Card(sessions));
         status = T(string.Empty, 12, true);
         status.Margin = new Thickness(0, 10, 0, 4);
         root.Children.Add(status);
