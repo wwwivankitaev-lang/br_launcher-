@@ -1,6 +1,4 @@
 using System.Windows.Controls;
-using Bloodrusher.Application.Commerce;
-using Bloodrusher.Application.Features;
 
 namespace BloodrusherLauncher;
 
@@ -8,11 +6,10 @@ public partial class MainWindow
 {
     private void Shop()
         => PageContent.Children.Add(new ShopPageView(pageContext, shopPageViewModel, demoCheckoutService));
-}
 
     private void OpenCheckout(string productId)
     {
-        var window = new OrderCheckoutWindow(pageContext, demoCheckoutService, productId, this)
+        var window = new OrderCheckoutWindow(pageContext, demoCheckoutService, this, productId)
         {
             Owner = this
         };
@@ -21,9 +18,10 @@ public partial class MainWindow
 
     private void OpenOrderHistory()
     {
-        var window = new OrderCheckoutWindow(pageContext, demoCheckoutService, null, this, showHistory: true)
+        var window = new OrderCheckoutWindow(pageContext, demoCheckoutService, this)
         {
             Owner = this
         };
         window.ShowDialog();
     }
+}
