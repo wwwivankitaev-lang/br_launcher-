@@ -55,7 +55,7 @@ public sealed class AboutPageView : UserControl
             context.Text("Опишите проблему. Обращение сохранится в локальном списке поддержки этого демо-профиля.", 9, false, "#FFE0D3D8", false, 1.4),
             context.Text("Локальная поддержка", 18, true, "#FFFFD05A", false, 1.4),
             context.Text("Без отправки на сервер и без игровой награды", 8, false, "#FFB8ADB5", false, 1.4)));
-        var reportButton = context.Button("Открыть форму  →", null, false);
+        var reportButton = context.Button("Открыть форму  →", (_, _) => { }, false);
         reportButton.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(reportButton, 1);
         report.Children.Add(reportButton);
