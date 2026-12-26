@@ -85,6 +85,25 @@ public sealed class DemoCheckoutService : IDemoCheckoutService
         { return CommerceResult<DemoOrder>.Failure(ex.Message, order); }
     }
 
+    public async Task<CommerceResult<DemoOrder>> CheckPaymentStatusAsync(
+        string orderId, CancellationToken cancellationToken = default)
+    {
+        var order = FindOrder(orderId);
+        if (order is null) return CommerceResult<DemoOrder>.Failure("Заказ не найден.");
+        if (order.Status != DemoOrderStatus.Pending || order.PaymentAttemptId is null)
+            return CommerceResult<DemoOrder>.Failure("Заказ сейчас не ожидает оплату.", order);
+        try
+        {
+            var paymentResult = await paymentProvider.GetStatusAsync(order.PaymentAttemptId, cancellationToken);
+            if (paymentResult.Status == ProviderPaymentStatus.Pending)
+                return CommerceResult<DemoOrder>.Success("Оплата пока не подтверждена.", order);
+            return orders.CompletePayment(order.Id, order.PaymentAttemptId, paymentResult);
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
+        { return CommerceResult<DemoOrder>.Failure(ex.Message, order); }
+    }
+
     public async Task<CommerceResult<DemoOrder>> CancelAsync(string orderId, CancellationToken cancellationToken = default)
     {
         var order = FindOrder(orderId);
