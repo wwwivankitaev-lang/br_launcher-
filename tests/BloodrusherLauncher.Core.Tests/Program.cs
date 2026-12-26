@@ -157,6 +157,16 @@ internal static class Program
         await disposal;
     }
 
+    private static void TestEditorImagePathsStayInsideAssetDirectory()
+    {
+        var store = new EditorConfigurationStore();
+        var expected = Path.GetFullPath(Path.Combine(store.AssetDirectory, "Artwork", "cover.png"));
+        Equal(expected, store.ResolveImagePath("Artwork/cover.png"), "resolve editor artwork path");
+        Equal("", store.ResolveImagePath("../outside.png"), "reject parent traversal in editor artwork path");
+        Equal("", store.ResolveImagePath(Path.GetFullPath(Path.Combine(store.AssetDirectory, "outside.png"))),
+            "reject absolute editor artwork path");
+    }
+
     private static void TestPageViewCacheOwnership()
     {
         var cache = new PageViewCache<UserControl>();
@@ -466,6 +476,7 @@ internal static class Program
         TestArchitectureBoundaries();
         TestPageLifecycleCoordinator().GetAwaiter().GetResult();
         TestPageLifecycleCancelsInFlightActivation().GetAwaiter().GetResult();
+        TestEditorImagePathsStayInsideAssetDirectory();
         TestPageViewCacheOwnership();
         TestFeatureViewModelState();
 

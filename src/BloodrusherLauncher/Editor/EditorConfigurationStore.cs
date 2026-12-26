@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -93,9 +94,27 @@ public sealed class EditorConfigurationStore
 
     public string ResolveImagePath(string? storedPath)
     {
-        if (string.IsNullOrWhiteSpace(storedPath)) return "";
-        if (Path.IsPathRooted(storedPath)) return storedPath;
-        return Path.Combine(AssetDirectory, storedPath.Replace('/', Path.DirectorySeparatorChar));
+        if (string.IsNullOrWhiteSpace(storedPath) || Path.IsPathRooted(storedPath))
+            return "";
+
+        try
+        {
+            var root = Path.GetFullPath(AssetDirectory);
+            var candidate = Path.GetFullPath(Path.Combine(
+                root,
+                storedPath.Replace('/', Path.DirectorySeparatorChar)));
+            var rootPrefix = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
+
+            return candidate.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase)
+                ? candidate
+                : "";
+        }
+        catch (Exception exception) when (
+            exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return "";
+        }
     }
 
     public EditorConfiguration Load()
@@ -136,7 +155,13 @@ public sealed class EditorConfigurationStore
 
     public static void LoadPackagedImage(Image image, string relativePath)
     {
-        var uri = new Uri("pack://application:,,,/Assets/EditorLayout/" + relativePath.Replace(Path.DirectorySeparatorChar, '/'), UriKind.Absolute);
+        var escapedPath = string.Join(
+            "/",
+            relativePath
+                .Replace('\\', '/')
+                .Split('/', StringSplitOptions.RemoveEmptyEntries)
+                .Select(Uri.EscapeDataString));
+        var uri = new Uri("pack://application:,,,/Assets/EditorLayout/" + escapedPath, UriKind.Absolute);
         var bitmap = new System.Windows.Media.Imaging.BitmapImage();
         bitmap.BeginInit();
         bitmap.UriSource = uri;
