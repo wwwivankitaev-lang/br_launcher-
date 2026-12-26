@@ -1529,14 +1529,6 @@ private void CloseDetails()
 
 private void Notifications_Click(object s, RoutedEventArgs e)
     {
-        notifications = !notifications;
-        var result = settingsService.Save(settingsService.Current with
-        {
-            NotificationsEnabled = notifications
-        });
-        if (!result.Succeeded)
-            ToastMsg(result.Message ?? "Не удалось сохранить настройки уведомлений.");
-        else
-            ToastMsg(notifications ? "Уведомления включены" : "Уведомления выключены");
+        Navigate("Аккаунт");
     }
 }
