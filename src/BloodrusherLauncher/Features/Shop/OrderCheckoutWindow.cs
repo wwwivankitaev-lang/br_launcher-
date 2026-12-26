@@ -8,14 +8,16 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using System.Security.Cryptography;
 using Bloodrusher.Application.Commerce;
+using QRCoder;
 
 namespace BloodrusherLauncher;
 
 /// <summary>One themed checkout surface for every catalog item and order-history entry.</summary>
 public sealed class OrderCheckoutWindow : Window
 {
-    private enum Screen { Review, PaymentMethod, Confirmation, Payment, Processing, Result, History }
+    private enum Screen { Review, PaymentMethod, Confirmation, Payment, CardForm, Secure, Processing, Result, History, CoinPackages }
 
     private readonly LauncherPageContext context;
     private readonly IDemoCheckoutService checkout;
@@ -29,13 +31,27 @@ public sealed class OrderCheckoutWindow : Window
     private string searchText = "";
     private bool busy;
     private TextBlock? countdownLabel;
+    private TextBox? cardNumberInput;
+    private TextBox? cardNameInput;
+    private TextBox? cardExpiryInput;
+    private PasswordBox? cardCvvInput;
+    private TextBox? cardCvvVisibleInput;
+    private TextBox? secureCodeInput;
+    private TextBlock? cardPreviewName;
+    private TextBlock? cardPreviewNumber;
+    private TextBlock? cardErrors;
+    private TextBlock? secureErrors;
+    private string secureCode = "";
+    private int secureFailures;
+    private bool isShowingCvv;
 
     public OrderCheckoutWindow(
         LauncherPageContext context,
         IDemoCheckoutService checkout,
         Window owner,
         string? productId = null,
-        string? orderId = null)
+        string? orderId = null,
+        bool showCoinPackages = false)
     {
         this.context = context ?? throw new ArgumentNullException(nameof(context));
         this.checkout = checkout ?? throw new ArgumentNullException(nameof(checkout));
@@ -51,6 +67,7 @@ public sealed class OrderCheckoutWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Title = "Bloodrusher · заказ";
         expiryTimer.Tick += async (_, _) => await CheckExpiryAsync();
+        Closed += (_, _) => { expiryTimer.Stop(); ClearSensitiveData(); };
 
         var root = new Border
         {
@@ -96,7 +113,7 @@ public sealed class OrderCheckoutWindow : Window
             product = checkout.FindProduct(productId);
             screen = Screen.Review;
         }
-        else screen = Screen.History;
+        else screen = showCoinPackages ? Screen.CoinPackages : Screen.History;
         Render();
     }
 
@@ -124,8 +141,11 @@ public sealed class OrderCheckoutWindow : Window
             case Screen.PaymentMethod: RenderMethods(); break;
             case Screen.Confirmation: RenderConfirmation(); break;
             case Screen.Payment: RenderPayment(); break;
+            case Screen.CardForm: RenderCardForm(); break;
+            case Screen.Secure: RenderSecure(); break;
             case Screen.Processing: RenderProcessing(); break;
             case Screen.Result: RenderResult(); break;
+            case Screen.CoinPackages: RenderCoinPackages(); break;
             default: RenderHistory(); break;
         }
     }
@@ -134,16 +154,29 @@ public sealed class OrderCheckoutWindow : Window
     {
         if (product is null) { RenderMissingProduct(); return; }
         body.Children.Add(T("Проверка заказа", 22, true));
-        body.Children.Add(T("Все цены магазина задаются каталогом. Сумма указана в рублях.", 11));
+        body.Children.Add(T("Все цены каталога указаны в рублях. Платёж полностью демонстрационный.", 11));
         body.Children.Add(ProductCard(product));
         var details = new StackPanel();
         details.Children.Add(T("Категория: " + product.Category, 12, true));
-        details.Children.Add(T("Стоимость: " + StorePrice.Format(product.AmountDueMinorUnits, product.CurrencyCode), 17, true, "#FFFFD05A"));
+        if (product.DiscountMinorUnits > 0)
+        {
+            details.Children.Add(T("Цена: " + StorePrice.Format(product.PriceMinorUnits, product.CurrencyCode), 12, false, "#FFB8ADB5"));
+            details.Children.Add(T("Скидка: −" + StorePrice.Format(product.DiscountMinorUnits, product.CurrencyCode), 12, true, "#FF69D889"));
+        }
+        details.Children.Add(T("Итого: " + StorePrice.Format(product.AmountDueMinorUnits, product.CurrencyCode), 19, true, "#FFFFD05A"));
+        if (product.BrAmount is > 0)
+        {
+            var amount = product.BrAmount.Value.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"));
+            details.Children.Add(T("Начисление после оплаты: +" + amount + " BR", 12, true));
+            details.Children.Add(T("Баланс после покупки: " +
+                checkout.BrBalance.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) +
+                " + " + amount + " BR", 11));
+        }
         if (!string.IsNullOrWhiteSpace(product.Duration))
             details.Children.Add(T("Срок действия: " + product.Duration, 11));
-        details.Children.Add(T("Оплата только демонстрационная: деньги не списываются.", 11, true, "#FFFFA8AE"));
         if (!string.IsNullOrWhiteSpace(product.UsageNotice))
             details.Children.Add(T("Особенности: " + product.UsageNotice, 11));
+        details.Children.Add(T("Никакие деньги не списываются.", 11, true, "#FFFFA8AE"));
         body.Children.Add(Card(details));
         if (checkout.IsPurchased(product.Id))
         {
@@ -208,7 +241,7 @@ public sealed class OrderCheckoutWindow : Window
             state.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(state, 2);
             inner.Children.Add(state);
-            var button = Button("", () => selectedMethodId = method.Id);
+            var button = Button("", () => { selectedMethodId = method.Id; Render(); });
             button.Content = inner;
             button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             button.BorderBrush = selected ? accent : line;
@@ -241,7 +274,7 @@ public sealed class OrderCheckoutWindow : Window
         body.Children.Add(T("Нажатие «Начать демо-оплату» не обращается в банк и не списывает деньги.", 11, true, "#FFFFA8AE"));
         var actions = Row();
         actions.Children.Add(Button("Назад", () => { screen = Screen.PaymentMethod; Render(); }));
-        actions.Children.Add(Button("Начать демо-оплату", BeginPaymentAsync, true));
+        actions.Children.Add(Button("Оплатить · демо", BeginPaymentAsync, true));
         body.Children.Add(actions);
     }
 
@@ -261,7 +294,7 @@ public sealed class OrderCheckoutWindow : Window
             return;
         }
         order = result.Value;
-        screen = Screen.Payment;
+        screen = order.PaymentMethodId == "card" ? Screen.CardForm : Screen.Payment;
         Render();
     }
 
