@@ -613,7 +613,11 @@ internal static class Program
         var paths = new TestAppPaths(root);
         Directory.CreateDirectory(root);
         var source = Path.Combine(root, "launcher.log");
+        var image = Path.Combine(root, "screen.png");
+        var video = Path.Combine(root, "capture.mp4");
         File.WriteAllText(source, "demo log attachment");
+        File.WriteAllBytes(image, new byte[] { 1, 2, 3 });
+        File.WriteAllBytes(video, new byte[] { 4, 5, 6 });
         try
         {
             var ledgerRepository = new JsonDemoLedgerRepository(paths);
@@ -624,20 +628,28 @@ internal static class Program
                 ["Открыть лаунчер", "Нажать «Играть»"], "Игра запускается", "Лаунчер закрывается",
                 "Каждый раз", "Высокое",
                 new DemoSupportTechnicalInfo("1.0", "Developer", "Windows test", "1920×1080", "Кровавая", DateTimeOffset.UtcNow));
-            var created = service.CreateSupportTicket(draft, [source]);
+            var created = service.CreateSupportTicket(draft, [source, image, video]);
             Equal(true, created.Succeeded, "structured support ticket created");
             var ticket = created.State.SupportTickets[0];
             Equal(2, ticket.ReproductionSteps.Count, "support reproduction steps persisted");
-            Equal(1, ticket.Attachments.Count, "one support attachment recorded");
+            Equal(3, ticket.Attachments.Count, "log image and video attachments recorded");
             Equal("launcher.log", ticket.Attachments[0].FileName, "original attachment name recorded");
-            var stored = Path.Combine(paths.RootDirectory, "Support", ticket.Attachments[0].RelativePath);
-            Equal(true, File.Exists(stored), "support attachment copied into local data");
-            Equal("demo log attachment", File.ReadAllText(stored), "stored attachment content preserved");
+            Equal("text/plain", ticket.Attachments[0].MediaType, "log media type retained");
+            Equal("image/png", ticket.Attachments[1].MediaType, "image media type retained");
+            Equal("video/mp4", ticket.Attachments[2].MediaType, "video media type retained");
+            foreach (var attachment in ticket.Attachments)
+                Equal(true, File.Exists(Path.Combine(paths.RootDirectory, "Support", attachment.RelativePath)),
+                    "support attachment copied into local data");
+            Equal("demo log attachment", File.ReadAllText(Path.Combine(paths.RootDirectory, "Support", ticket.Attachments[0].RelativePath)),
+                "stored log content preserved");
+            Equal("Игра запускается", ticket.ExpectedResult, "expected result persists");
+            Equal("Windows test", ticket.TechnicalInfo!.WindowsVersion, "automatic Windows metadata persists");
+            Equal("Кровавая", ticket.TechnicalInfo.Theme, "active theme metadata persists");
 
             var restarted = new DemoLedgerService(ledgerRepository, TimeProvider.System, attachmentRepository);
             Equal(1, restarted.Current.SupportTickets.Count, "support ticket survives restart");
             Equal(ticket.Id, restarted.Current.SupportTickets[0].Id, "support ticket number survives restart");
-            Equal(1, restarted.Current.SupportTickets[0].Attachments.Count, "attachment metadata survives restart");
+            Equal(3, restarted.Current.SupportTickets[0].Attachments.Count, "attachment metadata survives restart");
         }
         finally
         {
