@@ -310,7 +310,7 @@ public sealed class AccountPageView : UserControl
         form.Children.Add(T("Заголовок ошибки", 10, true));
         form.Children.Add(supportTitle);
 
-        supportCategory = new ComboBox { ItemsSource = new[] { "Техническая проблема", "Платёж/магазин", "Аккаунт", "Предложение" }, SelectedIndex = 0, Margin = new Thickness(0, 3, 0, 6) };
+        supportCategory = new ComboBox { ItemsSource = DemoSupportTicketDraft.SupportedCategories, SelectedIndex = 0, Margin = new Thickness(0, 3, 0, 6) };
         form.Children.Add(T("Категория проблемы", 10, true));
         form.Children.Add(supportCategory);
 
