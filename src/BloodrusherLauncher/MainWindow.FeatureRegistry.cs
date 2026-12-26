@@ -15,6 +15,7 @@ public partial class MainWindow
         {
             ["Главная"] = new(homePageViewModel, Home),
             ["Профиль"] = new(profilePageViewModel, Profile),
+            ["Аккаунт"] = new(accountPageViewModel, Account),
             ["Магазин"] = new(shopPageViewModel, Shop),
             ["Новости"] = new(newsPageViewModel, News),
             ["Настройки"] = new(settingsViewModel, RenderSettingsFeature),
