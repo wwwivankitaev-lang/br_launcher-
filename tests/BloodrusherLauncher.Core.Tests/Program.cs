@@ -591,6 +591,25 @@ internal static class Program
         Equal(service.Current.Balance, repository.Saved!.Balance, "successful operations persisted");
     }
 
+    private static void TestDemoPromoExpiryAndPersistence()
+    {
+        var repository = new MemoryDemoLedgerRepository();
+        var service = new DemoLedgerService(repository, TimeProvider.System);
+        var initialBalance = service.Current.Balance;
+        Equal(false, service.ApplyPromoCode("OLDBLOOD").Succeeded, "expired promo rejected");
+        Equal(initialBalance, service.Current.Balance, "expired promo leaves balance unchanged");
+        Equal(true, service.ApplyPromoCode(" brwelcome ").Succeeded, "valid promo normalized and applied");
+        Equal(false, service.ApplyPromoCode("BRWELCOME").Succeeded, "valid promo cannot be reused");
+        Equal(750, service.Current.Balance, "promo reward credited once");
+        Equal(1, service.Current.PromoActivations.Count, "promo activation recorded");
+        Equal("BRWELCOME", service.Current.PromoActivations[0].Code, "normalized promo saved in history");
+        Equal(250, service.Current.PromoActivations[0].BrReward, "promo reward amount saved");
+        var restarted = new DemoLedgerService(repository, TimeProvider.System);
+        Equal(750, restarted.Current.Balance, "promo balance survives restart");
+        Equal(1, restarted.Current.PromoActivations.Count, "promo history survives restart");
+        Equal(false, restarted.ApplyPromoCode("BRWELCOME").Succeeded, "used promo remains blocked after restart");
+    }
+
     private sealed class MemoryDemoCommerceRepository : IDemoCommerceRepository
     {
         public DemoCommerceSnapshot? Saved { get; private set; }
@@ -674,6 +693,7 @@ internal static class Program
         TestPageViewCacheOwnership();
         TestFeatureViewModelState();
         TestDemoLedger();
+        TestDemoPromoExpiryAndPersistence();
         TestDemoLedgerPersistence();
         Equal(true, DemoCardValidator.IsValidCardNumber("9999 0000 0000 0004"), "accept synthetic demo card number");
         Equal(false, DemoCardValidator.IsValidCardNumber("4242 4242 4242 4242"), "reject real-network card prefix");
