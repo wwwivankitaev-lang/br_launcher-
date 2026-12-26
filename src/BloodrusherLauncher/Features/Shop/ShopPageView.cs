@@ -23,6 +23,7 @@ public sealed class ShopPageView : UserControl
     private ScrollViewer? shopProductsScroll;
     private StackPanel? shopContent;
     private TextBlock? balanceText;
+    private TextBlock? promoHistoryText;
 
     public ShopPageView(LauncherPageContext context, ShopPageViewModel viewModel, IDemoCheckoutService commerce, IDemoLedgerService ledger)
     {
@@ -38,6 +39,15 @@ public sealed class ShopPageView : UserControl
     {
         if (balanceText is not null)
             balanceText.Text = commerce.BrBalance.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) + " BR";
+        if (promoHistoryText is not null)
+        {
+            var latest = ledger.Current.PromoActivations.Take(2).ToArray();
+            promoHistoryText.Text = latest.Length == 0
+                ? "История активаций пуста"
+                : "Активировано: " + string.Join(" · ", latest.Select(x =>
+                    x.Code + " +" + x.BrReward.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) +
+                    " BR · " + x.ActivatedAt.ToLocalTime().ToString("dd.MM")));
+        }
     }
 
     public void UpdateViewport(double availableHeight)
@@ -136,6 +146,8 @@ public sealed class ShopPageView : UserControl
         promoRow.Children.Add(activatePromo);
         accountPanel.Children.Add(promoRow);
         accountPanel.Children.Add(T("Тестовые коды: BRWELCOME, BLOOD100, WINTER500", 9, false, "#FFB8ADB5"));
+        promoHistoryText = T("", 9, false, "#FFB8ADB5");
+        accountPanel.Children.Add(promoHistoryText);
         RefreshAccountBalance();
         topRow.Children.Add(C(accountPanel, new Thickness(12)));
         Grid.SetColumn(topRow.Children[1], 1);
