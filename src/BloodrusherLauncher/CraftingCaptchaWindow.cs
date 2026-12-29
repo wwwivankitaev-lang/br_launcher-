@@ -105,7 +105,8 @@ internal sealed class CraftingCaptchaWindow : Window
             var slot = CreateSlot();
             playerSlots[i] = slot;
             var index = i;
-            slot.Click += (_, _) => OnPlayerSlotClick(index);\n            slot.PreviewMouseRightButtonUp += (_, e) => { e.Handled = true; inventory.RightClickPlayerSlot(index); RefreshAll(); };
+            slot.Click += (_, _) => OnPlayerSlotClick(index);
+            slot.PreviewMouseRightButtonUp += (_, e) => { e.Handled = true; inventory.RightClickPlayerSlot(index); RefreshAll(); };
             mainInventory.Children.Add(slot);
         }
         inventoryStack.Children.Add(mainInventory);
@@ -139,7 +140,8 @@ internal sealed class CraftingCaptchaWindow : Window
             var slot = CreateSlot(56);
             craftingSlots[i] = slot;
             var index = i;
-            slot.Click += (_, e) => OnCraftingSlotClick(index, e);\n            slot.PreviewMouseRightButtonUp += (_, e) => { e.Handled = true; inventory.RightClickCraftingSlot(index); RefreshAll(); };
+            slot.Click += (_, e) => OnCraftingSlotClick(index, e);
+            slot.PreviewMouseRightButtonUp += (_, e) => { e.Handled = true; inventory.RightClickCraftingSlot(index); RefreshAll(); };
             craftGrid.Children.Add(slot);
         }
         craftArea.Children.Add(craftGrid);
