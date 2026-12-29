@@ -161,8 +161,15 @@ internal sealed class CraftingCaptchaWindow : Window
             slot.Click += (_, e) => OnCraftingSlotClick(index, e);
             slot.MouseEnter += (_, _) =>
             {
-                if (rightDragDistributing && rightDragHadCursor && Mouse.RightButton == MouseButtonState.Pressed)
-                    rightDragCraftingSlots.Add(index);
+                // Place one item immediately when the held right button enters a new
+                // crafting slot. Do not wait for MouseUp.
+                if (!rightDragDistributing || !rightDragHadCursor ||
+                    Mouse.RightButton != MouseButtonState.Pressed ||
+                    inventory.Cursor is null || !rightDragCraftingSlots.Add(index))
+                    return;
+
+                inventory.RightClickCraftingSlot(index);
+                RefreshAll();
             };
             craftGrid.Children.Add(slot);
         }
@@ -269,7 +276,13 @@ internal sealed class CraftingCaptchaWindow : Window
                     var isCrafting = parts[0] == "craft";
                     rightDragStart = (isCrafting, index);
                     if (isCrafting && rightDragHadCursor)
+                    {
                         rightDragCraftingSlots.Add(index);
+                        // The first slot is filled on button-down, just like the
+                        // subsequent slots are filled on MouseEnter.
+                        inventory.RightClickCraftingSlot(index);
+                        RefreshAll();
+                    }
                 }
             }
         };
@@ -279,11 +292,10 @@ internal sealed class CraftingCaptchaWindow : Window
             e.Handled = true;
             rightDragDistributing = false;
 
-            if (rightDragHadCursor && rightDragCraftingSlots.Count > 1)
-            {
-                inventory.DistributeCursorAcrossCraftingSlots(rightDragCraftingSlots, onePerSlot: true);
-            }
-            else if (rightDragStart is { } start)
+            // Right-drag placement has already happened incrementally on
+            // button-down and every MouseEnter. A click without a held stack is
+            // handled once here, on release.
+            if (!rightDragHadCursor && rightDragStart is { } start)
             {
                 if (start.IsCrafting) inventory.RightClickCraftingSlot(start.Index);
                 else inventory.RightClickPlayerSlot(start.Index);
