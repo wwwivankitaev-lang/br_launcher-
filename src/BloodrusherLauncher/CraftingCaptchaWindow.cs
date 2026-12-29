@@ -103,7 +103,7 @@ internal sealed class CraftingCaptchaWindow : Window
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.Children.Add(new TextBlock
         {
-            Text = "BLOODRUSHER  /  CRAFTING CHALLENGE",
+            Text = "BLOODRUSHER  /  ЗАДАНИЕ НА КРАФТ",
             Foreground = Brush("#FFFFDFA1"),
             FontSize = 13,
             FontWeight = FontWeights.Black,
