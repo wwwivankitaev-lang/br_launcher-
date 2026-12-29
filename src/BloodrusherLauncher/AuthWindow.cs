@@ -40,12 +40,15 @@ public sealed class AuthWindow : Window
         border = Brush("#FF34313B");
 
         Title = "Bloodrusher — Авторизация";
-        Width = 900;
-        Height = 600;
+        Width = 780;
+        Height = 820;
+        MinWidth = 780;
+        MinHeight = 820;
+        MaxWidth = 780;
+        MaxHeight = 820;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         WindowStyle = WindowStyle.None;
-        ResizeMode = ResizeMode.CanResize;
         Background = background;
         Foreground = foreground;
         FontFamily = new FontFamily("Segoe UI");
@@ -58,13 +61,14 @@ public sealed class AuthWindow : Window
     private void BuildShell()
     {
         var root = new Grid { Background = background };
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(38) });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(42) });
         root.RowDefinitions.Add(new RowDefinition());
         var titleBar = new Grid { Background = Brush("#FF101017") };
         titleBar.ColumnDefinitions.Add(new ColumnDefinition());
         titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         titleBar.MouseLeftButtonDown += (_, e) =>
         {
+            if (e.ClickCount == 2) { ToggleMaximize(); return; }
             if (e.ButtonState == MouseButtonState.Pressed) DragMove();
         };
         var brand = new TextBlock
@@ -79,23 +83,27 @@ public sealed class AuthWindow : Window
         titleBar.Children.Add(brand);
         var windowButtons = new StackPanel { Orientation = Orientation.Horizontal };
         var minimize = TitleButton("—", () => WindowState = WindowState.Minimized);
+        var maximize = TitleButton("□", ToggleMaximize);
+        maximize.ToolTip = "Развернуть / восстановить";
         var close = TitleButton("×", Close);
         windowButtons.Children.Add(minimize);
+        windowButtons.Children.Add(maximize);
         windowButtons.Children.Add(close);
         Grid.SetColumn(windowButtons, 1);
         titleBar.Children.Add(windowButtons);
         root.Children.Add(titleBar);
 
-        content.Margin = new Thickness(26, 22, 26, 24);
-        var scroll = new ScrollViewer
-        {
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Content = content
-        };
-        Grid.SetRow(scroll, 1);
-        root.Children.Add(scroll);
+        content.Margin = new Thickness(24, 12, 24, 14);
+        content.VerticalAlignment = VerticalAlignment.Center;
+        content.HorizontalAlignment = HorizontalAlignment.Stretch;
+        Grid.SetRow(content, 1);
+        root.Children.Add(content);
         Content = root;
+    }
+
+    private void ToggleMaximize()
+    {
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     }
 
     private Button TitleButton(string label, Action action)
@@ -137,7 +145,7 @@ public sealed class AuthWindow : Window
         Grid.SetColumn(forgot, 1);
         passwordRow.Children.Add(forgot);
         form.Children.Add(passwordRow);
-        password = AddPasswordField(form, "Введите пароль");
+        password = AddPasswordField(form, "Пароль", "Введите пароль");
         form.Children.Add(PrimaryButton("ВОЙТИ", () =>
         {
             if (string.IsNullOrWhiteSpace(login?.Text) || string.IsNullOrEmpty(password?.Password))
@@ -161,8 +169,8 @@ public sealed class AuthWindow : Window
         var form = CreateForm("СОЗДАНИЕ АККАУНТА", "Зарегистрируйте аккаунт Bloodrusher");
         login = AddTextField(form, "Логин", "Придумайте логин");
         email = AddTextField(form, "Электронная почта", "name@example.com");
-        password = AddPasswordField(form, "Придумайте пароль");
-        confirmPassword = AddPasswordField(form, "Повторите пароль");
+        password = AddPasswordField(form, "Пароль", "Придумайте пароль");
+        confirmPassword = AddPasswordField(form, "Повторите пароль", "Повторите пароль");
         form.Children.Add(PrimaryButton("СОЗДАТЬ АККАУНТ", () =>
         {
             if (string.IsNullOrWhiteSpace(login?.Text) ||
@@ -201,8 +209,8 @@ public sealed class AuthWindow : Window
         var form = CreateForm("ВОССТАНОВЛЕНИЕ ПАРОЛЯ", "Восстановите доступ к аккаунту Bloodrusher");
         email = AddTextField(form, "Электронная почта", "name@example.com");
         recoveryCode = AddTextField(form, "Код подтверждения", "Введите код из письма");
-        password = AddPasswordField(form, "Новый пароль");
-        confirmPassword = AddPasswordField(form, "Повторите новый пароль");
+        password = AddPasswordField(form, "Новый пароль", "Введите новый пароль");
+        confirmPassword = AddPasswordField(form, "Повторите новый пароль", "Повторите новый пароль");
         form.Children.Add(PrimaryButton("СБРОСИТЬ ПАРОЛЬ", () =>
         {
             if (string.IsNullOrWhiteSpace(email?.Text) || !email.Text.Contains('@') || !email.Text.Contains('.'))
@@ -247,7 +255,7 @@ public sealed class AuthWindow : Window
             BorderBrush = border,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(14),
-            Padding = new Thickness(38, 28, 38, 26),
+            Padding = new Thickness(34, 20, 34, 18),
             MaxWidth = 470,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
@@ -258,7 +266,7 @@ public sealed class AuthWindow : Window
         {
             Text = "BLOODRUSHER",
             Foreground = foreground,
-            FontSize = 34,
+            FontSize = 30,
             FontWeight = FontWeights.Light,
             HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(0, 0, 0, 4)
@@ -310,9 +318,9 @@ public sealed class AuthWindow : Window
         form.Children.Add(Label(label));
         var input = new TextBox
         {
-            Height = 40,
-            Padding = new Thickness(11, 8, 11, 8),
-            Margin = new Thickness(0, 6, 0, 13),
+            Height = 38,
+            Padding = new Thickness(11, 7, 11, 7),
+            Margin = new Thickness(0, 4, 0, 9),
             Background = Brush("#FF202029"),
             Foreground = foreground,
             BorderBrush = border,
@@ -325,8 +333,9 @@ public sealed class AuthWindow : Window
         return input;
     }
 
-    private PasswordBox AddPasswordField(Panel form, string placeholder)
+    private PasswordBox AddPasswordField(Panel form, string label, string placeholder)
     {
+        form.Children.Add(Label(label));
         var input = new PasswordBox
         {
             Height = 40,
@@ -356,8 +365,8 @@ public sealed class AuthWindow : Window
         var button = new Button
         {
             Content = text,
-            Height = 46,
-            Margin = new Thickness(0, 10, 0, 16),
+            Height = 42,
+            Margin = new Thickness(0, 7, 0, 10),
             Background = accent,
             Foreground = Brushes.White,
             BorderThickness = new Thickness(0),
