@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Threading;
 
 namespace BloodrusherLauncher;
@@ -21,6 +22,7 @@ public sealed class AuthWindow : Window
     private readonly Brush muted = Brush("#FFA9A5AA");
     private readonly string themeName;
     private readonly Grid content = new();
+    private Grid? shellRoot;
     private TextBlock message = new();
     private string currentPage = "login";
     private TextBox? login;
@@ -66,6 +68,7 @@ public sealed class AuthWindow : Window
     private void BuildShell()
     {
         var root = new Grid { Background = background };
+        shellRoot = root;
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(42) });
         root.RowDefinitions.Add(new RowDefinition());
         var titleBar = new Grid { Background = Brush("#FF101017") };
@@ -171,10 +174,74 @@ public sealed class AuthWindow : Window
     {
         var captcha = new RedstoneCaptchaWindow(GetThemeName()) { Owner = this };
         if (captcha.ShowDialog() != true) return;
-        ShowRegistrationForm();
+        ShowCaptchaSuccessTransition(ShowRegistrationForm);
     }
 
     private string GetThemeName() => themeName;
+
+    private void ShowCaptchaSuccessTransition(Action continueAction)
+    {
+        if (shellRoot is null)
+        {
+            continueAction();
+            return;
+        }
+
+        // Blur the current authentication screen and place a crisp success
+        // message above it. Continue to the requested form after 500 ms.
+        content.Effect = new BlurEffect { Radius = 12, KernelType = KernelType.Gaussian };
+        var overlay = new Grid
+        {
+            Background = new SolidColorBrush(Color.FromArgb(150, 5, 5, 10)),
+            IsHitTestVisible = true
+        };
+        var successCard = new Border
+        {
+            Background = Brush("#F21A1A23"),
+            BorderBrush = accent,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(34, 24, 34, 24),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new StackPanel
+            {
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Children =
+                {
+                    new TextBlock
+                    {
+                        Text = "✓",
+                        Foreground = accent,
+                        FontSize = 42,
+                        FontWeight = FontWeights.Bold,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        Margin = new Thickness(0, 0, 0, 8)
+                    },
+                    new TextBlock
+                    {
+                        Text = "КАПЧА ПРОЙДЕНА",
+                        Foreground = foreground,
+                        FontSize = 18,
+                        FontWeight = FontWeights.Bold,
+                        HorizontalAlignment = HorizontalAlignment.Center
+                    }
+                }
+            }
+        };
+        overlay.Children.Add(successCard);
+        shellRoot.Children.Add(overlay);
+
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            shellRoot.Children.Remove(overlay);
+            content.Effect = null;
+            continueAction();
+        };
+        timer.Start();
+    }
 
     private void ShowRegistrationForm()
     {
@@ -222,7 +289,7 @@ public sealed class AuthWindow : Window
     {
         var captcha = new RedstoneCaptchaWindow(GetThemeName()) { Owner = this };
         if (captcha.ShowDialog() != true) return;
-        ShowRecoveryForm();
+        ShowCaptchaSuccessTransition(ShowRecoveryForm);
     }
 
     private void ShowRecoveryForm()
