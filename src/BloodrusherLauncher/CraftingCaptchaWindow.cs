@@ -431,7 +431,6 @@ internal sealed class CraftingCaptchaWindow : Window
         }
 
         var canvas = new Canvas { Width = size, Height = size, IsHitTestVisible = false };
-        var unit = size * 0.43;
         var top = new Point(size * 0.50, size * 0.10);
         var left = new Point(size * 0.08, size * 0.34);
         var right = new Point(size * 0.50, size * 0.57);
@@ -441,12 +440,9 @@ internal sealed class CraftingCaptchaWindow : Window
         var leftFace = new Polygon { Points = new PointCollection { left, right, bottom, new Point(size * 0.08, size * 0.68) }, Stroke = new SolidColorBrush(Color.FromArgb(130, 0, 0, 0)), StrokeThickness = 0.7 };
         var rightFace = new Polygon { Points = new PointCollection { right, back, new Point(size * 0.92, size * 0.68), bottom }, Stroke = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)), StrokeThickness = 0.7 };
         var brush = new ImageBrush(texture) { Stretch = Stretch.Fill, Viewport = new Rect(0, 0, 1, 1), ViewportUnits = BrushMappingMode.RelativeToBoundingBox };
-        RenderOptions.SetBitmapScalingMode(brush, BitmapScalingMode.NearestNeighbor);
         topFace.Fill = brush;
         leftFace.Fill = new ImageBrush(texture) { Stretch = Stretch.Fill, Opacity = 0.82 };
         rightFace.Fill = new ImageBrush(texture) { Stretch = Stretch.Fill, Opacity = 0.66 };
-        RenderOptions.SetBitmapScalingMode(leftFace.Fill, BitmapScalingMode.NearestNeighbor);
-        RenderOptions.SetBitmapScalingMode(rightFace.Fill, BitmapScalingMode.NearestNeighbor);
         canvas.Children.Add(leftFace);
         canvas.Children.Add(rightFace);
         canvas.Children.Add(topFace);
