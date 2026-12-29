@@ -19,7 +19,7 @@ public sealed class AuthWindow : Window
     private readonly Brush foreground = Brush("#FFF4F2F2");
     private readonly Brush muted = Brush("#FFA9A5AA");
     private readonly Grid content = new();
-    private readonly TextBlock message = new();
+    private TextBlock message = new();
     private string currentPage = "login";
     private TextBox? login;
     private TextBox? email;
@@ -288,11 +288,17 @@ public sealed class AuthWindow : Window
             HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(0, 5, 0, 22)
         });
-        message.Text = string.Empty;
-        message.Foreground = Brush("#FFFF7D85");
-        message.FontSize = 11;
-        message.TextWrapping = TextWrapping.Wrap;
-        message.Margin = new Thickness(0, 12, 0, 0);
+        // Each page gets its own message element. Reusing the previous page's
+        // TextBlock causes WPF to throw because it is still logically parented
+        // to the old form when the recovery page is opened.
+        message = new TextBlock
+        {
+            Text = string.Empty,
+            Foreground = Brush("#FFFF7D85"),
+            FontSize = 11,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 12, 0, 0)
+        };
         card.Children.Add(message);
         wrapper.Tag = card;
         content.Children.Add(wrapper);
