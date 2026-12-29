@@ -548,12 +548,16 @@ internal sealed class CraftingCaptchaWindow : Window
         slot.ToolTip = stack is null ? null : $"{GetItemDisplayName(stack.ItemId)} × {stack.Count}";
     }
 
-    // Inventory icons are rendered as pre-baked 2D sprites. No runtime 3D geometry,
-    // perspective or synthetic side-face shading is applied.
     private static FrameworkElement CreateItemVisual(string itemId, double size)
     {
         try
         {
+            var name = itemId.Split(':').Last();
+            if (name is "crimson_stem" or "warped_stem")
+                return CreateIsometricStemVisual(name, size);
+            if (name == "white_bed")
+                return CreateWhiteBedVisual(size);
+
             var sprite = new Image
             {
                 Source = LoadItemTexture(itemId),
@@ -592,6 +596,77 @@ internal sealed class CraftingCaptchaWindow : Window
             };
             return fallback;
         }
+    }
+
+    private static FrameworkElement CreateIsometricStemVisual(string name, double size)
+    {
+        var side = LoadBitmap($"Assets/Minecraft/Items/{name}.png");
+        var top = LoadBitmap($"Assets/Minecraft/Items/{name}_top.png");
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            DrawTexturedPolygon(dc, side, new Rect(3, 8, 13, 16),
+                new Point(3, 8), new Point(16, 15), new Point(16, 29), new Point(3, 22));
+            DrawTexturedPolygon(dc, side, new Rect(16, 8, 13, 16),
+                new Point(16, 15), new Point(29, 8), new Point(29, 22), new Point(16, 29));
+            DrawTexturedPolygon(dc, top, new Rect(3, 2, 26, 14),
+                new Point(3, 8), new Point(16, 2), new Point(29, 8), new Point(16, 15));
+        }
+
+        var bitmap = new RenderTargetBitmap(32, 32, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        bitmap.Freeze();
+        var image = new Image { Source = bitmap, Width = size, Height = size, Stretch = Stretch.Uniform };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
+        return image;
+    }
+
+    private static FrameworkElement CreateWhiteBedVisual(double size)
+    {
+        var wool = LoadBitmap("Assets/Minecraft/Items/white_wool.png");
+        var wood = LoadBitmap("Assets/Minecraft/Items/oak_planks.png");
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            // Small isometric inventory icon: wooden frame and legs, white mattress,
+            // pillow and raised headboard. The bed entity UV atlas is deliberately
+            // not used as if it were a flat inventory icon.
+            DrawTexturedPolygon(dc, wood, new Rect(8, 13, 18, 12),
+                new Point(8, 13), new Point(21, 7), new Point(27, 10), new Point(14, 17));
+            DrawTexturedPolygon(dc, wood, new Rect(14, 17, 13, 8),
+                new Point(14, 17), new Point(27, 10), new Point(27, 14), new Point(14, 22));
+            DrawTexturedPolygon(dc, wool, new Rect(7, 7, 21, 12),
+                new Point(7, 12), new Point(20, 6), new Point(29, 10), new Point(16, 17));
+            DrawTexturedPolygon(dc, wool, new Rect(16, 10, 13, 9),
+                new Point(16, 17), new Point(29, 10), new Point(29, 13), new Point(16, 20));
+            DrawTexturedPolygon(dc, wool, new Rect(7, 7, 9, 7),
+                new Point(7, 12), new Point(12, 9), new Point(16, 11), new Point(11, 14));
+            DrawTexturedPolygon(dc, wood, new Rect(7, 12, 4, 9),
+                new Point(7, 12), new Point(11, 14), new Point(11, 23), new Point(7, 20));
+            DrawTexturedPolygon(dc, wood, new Rect(25, 13, 4, 9),
+                new Point(25, 13), new Point(29, 11), new Point(29, 20), new Point(25, 22));
+        }
+
+        var bitmap = new RenderTargetBitmap(36, 30, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        bitmap.Freeze();
+        var image = new Image { Source = bitmap, Width = size, Height = size, Stretch = Stretch.Uniform };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
+        return image;
+    }
+
+    private static void DrawTexturedPolygon(DrawingContext dc, BitmapSource texture, Rect textureBounds, params Point[] points)
+    {
+        var geometry = new StreamGeometry();
+        using (var context = geometry.Open())
+        {
+            context.BeginFigure(points[0], true, true);
+            context.PolyLineTo(points.Skip(1).ToArray(), true, false);
+        }
+        geometry.Freeze();
+        dc.PushClip(geometry);
+        dc.DrawRectangle(new ImageBrush(texture) { Stretch = Stretch.Fill }, null, textureBounds);
+        dc.Pop();
     }
 
     private static BitmapSource LoadItemTexture(string itemId)
