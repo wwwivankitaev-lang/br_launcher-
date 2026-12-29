@@ -336,9 +336,9 @@ public sealed class AuthWindow : Window
         form.Children.Add(Label(label));
         var input = new PasswordBox
         {
-            Height = 40,
-            Padding = new Thickness(11, 8, 11, 8),
-            Margin = new Thickness(0, 6, 0, 13),
+            Height = 38,
+            Padding = new Thickness(11, 7, 11, 7),
+            Margin = new Thickness(0, 4, 0, 9),
             Background = Brush("#FF202029"),
             Foreground = foreground,
             BorderBrush = border,
