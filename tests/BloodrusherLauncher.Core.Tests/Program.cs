@@ -14,6 +14,7 @@ using Bloodrusher.Application.Abstractions;
 using Bloodrusher.Application.Characters;
 using Bloodrusher.Application.Settings;
 using Bloodrusher.Core.Characters;
+using Bloodrusher.Core.Crafting;
 using Bloodrusher.Infrastructure.Storage;
 using Bloodrusher.Application.Common;
 using Bloodrusher.Application.Demo;
@@ -438,6 +439,68 @@ internal static class Program
     }
 
 
+
+    private static void TestCraftingInventoryMechanics()
+    {
+        var inventory = new InventoryState();
+        inventory.SetSlot(0, new InventoryStack("minecraft:oak_planks", 10));
+        inventory.RightClickPlayerSlot(0);
+        Equal(5, inventory.Cursor!.Count, "right click takes rounded-up half");
+        Equal(5, inventory.GetSlot(0)!.Count, "right click leaves other half in slot");
+        inventory.LeftClickCraftingSlot(0);
+        Equal(5, inventory.GetCraftingSlot(0)!.Count, "left click places cursor stack in crafting grid");
+        Equal<InventoryStack?>(null, inventory.Cursor, "cursor empty after full placement");
+
+        inventory.LeftClickCraftingSlot(0);
+        inventory.SetSlot(1, new InventoryStack("minecraft:oak_planks", 20));
+        inventory.LeftClickPlayerSlot(1);
+        var before = inventory.Cursor!.Count;
+        inventory.DistributeCursorAcrossCraftingSlots(new[] { 1, 2, 3 }, onePerSlot: true);
+        Equal(before - 3, inventory.Cursor!.Count, "right-drag distribution consumes one per visited slot");
+        Equal(1, inventory.GetCraftingSlot(1)!.Count, "right-drag first cell gets one");
+        Equal(1, inventory.GetCraftingSlot(2)!.Count, "right-drag second cell gets one");
+        Equal(1, inventory.GetCraftingSlot(3)!.Count, "right-drag third cell gets one");
+
+        var full = new InventoryState();
+        for (var i = 0; i < InventoryState.PlayerSlotCount; i++)
+            full.SetSlot(i, new InventoryStack("minecraft:stone", 64));
+        Equal(false, full.CanInsert(new InventoryStack("minecraft:diamond", 1)), "full inventory rejects different item");
+        full.SetSlot(35, new InventoryStack("minecraft:diamond", 63));
+        Equal(true, full.CanInsert(new InventoryStack("minecraft:diamond", 1)), "matching partial stack has capacity");
+
+        var closing = new InventoryState();
+        closing.SetCraftingSlot(0, new InventoryStack("minecraft:stick", 4));
+        var returned = closing.CloseCraftingGrid();
+        Equal(1, returned.Count, "closing crafting grid returns items that cannot fit");
+        Equal<InventoryStack?>(null, closing.GetCraftingSlot(0), "crafting grid emptied on close");
+
+        var collect = new InventoryState();
+        collect.SetCursor(new InventoryStack("minecraft:coal", 2));
+        collect.SetSlot(0, new InventoryStack("minecraft:coal", 10));
+        collect.SetCraftingSlot(0, new InventoryStack("minecraft:coal", 7));
+        Equal(62, collect.CollectMatchingItems("minecraft:coal"), "double-click collect moves matching items to cursor");
+        Equal(64, collect.Cursor!.Count, "double-click collect fills cursor stack");
+        Equal(0, collect.GetSlot(0)!.Count + collect.GetCraftingSlot(0)!.Count, "double-click collect empties source stacks");
+    }
+
+    private static void TestCraftingRecipeMatching()
+    {
+        var shaped = RecipeDefinition.Shaped("test-shape", "minecraft:torch", 4, 1, 2,
+            RecipeIngredient.Exact("minecraft:coal"), RecipeIngredient.Exact("minecraft:stick"));
+        var shapeless = RecipeDefinition.Shapeless("test-mix", "minecraft:bread", 1,
+            RecipeIngredient.Exact("minecraft:wheat"), RecipeIngredient.Exact("minecraft:coal"));
+        var engine = new CraftingEngine(new[] { shaped, shapeless });
+        var state = new InventoryState();
+        state.SetCraftingSlot(3, new InventoryStack("minecraft:coal", 1));
+        state.SetCraftingSlot(6, new InventoryStack("minecraft:stick", 1));
+        Equal("test-shape", engine.FindMatch(state.CraftingSlots)!.Recipe.Id, "shaped recipe supports offset placement");
+        state.SetCraftingSlot(3, new InventoryStack("minecraft:wheat", 1));
+        state.SetCraftingSlot(6, new InventoryStack("minecraft:coal", 1));
+        Equal("test-mix", engine.FindMatch(state.CraftingSlots)!.Recipe.Id, "shapeless recipe matches unordered ingredients");
+        state.SetCraftingSlot(8, new InventoryStack("minecraft:stone", 1));
+        Equal<RecipeMatch?>(null, engine.FindMatch(state.CraftingSlots), "extra ingredient invalidates recipe");
+    }
+
     private static void TestLauncherSettings()
     {
         var root = Path.Combine(
@@ -751,6 +814,8 @@ internal static class Program
     private static void Main()
     {
         TestArchitectureBoundaries();
+        TestCraftingInventoryMechanics();
+        TestCraftingRecipeMatching();
         TestFileLoggerUsesGeneralLogName();
         TestPageLifecycleCoordinator().GetAwaiter().GetResult();
         TestPageLifecycleCancelsInFlightActivation().GetAwaiter().GetResult();
