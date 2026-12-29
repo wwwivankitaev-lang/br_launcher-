@@ -211,11 +211,12 @@ internal sealed class CraftingCaptchaWindow : Window
         completed = false;
         currentMatch = null;
         inventory = new InventoryState();
-        challenge = generator.Create("minecraft:torch", distractorSlots: 8);
+        var target = Targets[Random.Shared.Next(Targets.Length)];
+        challenge = generator.Create(target.Id, distractorSlots: 8);
         for (var i = 0; i < InventoryState.PlayerSlotCount; i++)
             inventory.SetSlot(i, challenge.InitialInventory[i]);
-        targetTitle.Text = "Скрафти факел (4 шт.)";
-        status.Text = "Найди рецепт и собери факел. Можно использовать промежуточный крафт.";
+        targetTitle.Text = target.Name;
+        status.Text = $"Собери предмет по рецептам Minecraft. Промежуточных этапов: {challenge.MaximumCraftSteps}.";
         RefreshAll();
     }
 
