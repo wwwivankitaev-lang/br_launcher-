@@ -26,9 +26,6 @@ public static class CaptchaRecipeCatalog
         }
 
         var anyPlanks = Any(woods.Select(w => $"minecraft:{w}_planks").ToArray());
-        var anyWoodToolMaterial = new[] { "oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "bamboo", "crimson", "warped", "pale_oak" }
-            .Select(w => $"minecraft:{w}_planks").ToArray();
-
         recipes.Add(RecipeDefinition.Shaped("sticks", "minecraft:stick", 4, 1, 2, anyPlanks, anyPlanks));
         recipes.Add(RecipeDefinition.Shaped("crafting_table", "minecraft:crafting_table", 1, 2, 2, anyPlanks, anyPlanks, anyPlanks, anyPlanks));
         recipes.Add(RecipeDefinition.Shaped("chest", "minecraft:chest", 1, 3, 3,
@@ -43,6 +40,9 @@ public static class CaptchaRecipeCatalog
             null, I("minecraft:iron_ingot"), null));
         recipes.Add(RecipeDefinition.Shaped("bread", "minecraft:bread", 1, 3, 1,
             I("minecraft:wheat"), I("minecraft:wheat"), I("minecraft:wheat")));
+        recipes.Add(RecipeDefinition.Shaped("white_bed", "minecraft:white_bed", 1, 3, 2,
+            I("minecraft:white_wool"), I("minecraft:white_wool"), I("minecraft:white_wool"),
+            anyPlanks, anyPlanks, anyPlanks));
         recipes.Add(RecipeDefinition.Shaped("oak_boat", "minecraft:oak_boat", 1, 3, 2,
             I("minecraft:oak_planks"), null, I("minecraft:oak_planks"),
             I("minecraft:oak_planks"), I("minecraft:oak_planks"), I("minecraft:oak_planks")));
