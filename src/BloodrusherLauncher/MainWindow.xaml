@@ -255,14 +255,14 @@
       </Button>
     </DockPanel>
    </Border>
-   <Grid x:Name="MainContentFrame" Grid.Column="1" Margin="12,10,12,10">
-    <Grid x:Name="DetailsLayoutGrid">
+   <Grid x:Name="MainContentFrame" Grid.Column="1" Margin="12,10,12,10" Background="Transparent">
+    <Grid x:Name="DetailsLayoutGrid" Background="Transparent">
      <Grid.ColumnDefinitions>
       <ColumnDefinition Width="*"/>
       <ColumnDefinition x:Name="DetailsColumn" Width="0"/>
      </Grid.ColumnDefinitions>
-     <ScrollViewer x:Name="MainScrollViewer" Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" SizeChanged="MainScrollViewer_SizeChanged">
-      <local:AdaptiveStackPanel x:Name="PageContent" HorizontalAlignment="Stretch"/>
+     <ScrollViewer x:Name="MainScrollViewer" Grid.Column="0" Background="Transparent" BorderThickness="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" SizeChanged="MainScrollViewer_SizeChanged">
+      <local:AdaptiveStackPanel x:Name="PageContent" HorizontalAlignment="Stretch" Background="Transparent"/>
      </ScrollViewer>
      <Border x:Name="DetailsPane" Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
              Background="{DynamicResource ThemeDetailsBackground}" BorderBrush="{DynamicResource ThemeDetailsBorder}" BorderThickness="1" CornerRadius="10"
