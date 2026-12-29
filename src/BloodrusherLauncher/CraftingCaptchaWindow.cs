@@ -281,7 +281,7 @@ internal sealed class CraftingCaptchaWindow : Window
         for (var i = 0; i < craftingSlots.Length; i++)
             SetSlotContent(craftingSlots[i], inventory.GetCraftingSlot(i));
         currentMatch = engine.FindMatch(inventory.CraftingSlots);
-        resultSlot.Child = null;
+        resultSlot.Content = null;
         if (currentMatch is not null)
             SetSlotContent(resultSlot, new InventoryStack(currentMatch.Recipe.ResultItemId, currentMatch.Recipe.ResultCount));
         else
