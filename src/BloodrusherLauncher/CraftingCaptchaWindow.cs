@@ -18,7 +18,7 @@ internal sealed class CraftingCaptchaWindow : Window
     private static readonly Color PanelTop = Color.FromRgb(198, 180, 145);
     private static readonly Color PanelBottom = Color.FromRgb(142, 119, 88);
     private static readonly Color SlotDark = Color.FromRgb(55, 48, 39);
-    private static readonly Color SlotLight = Color.FromRgb(116, 101, 80);
+    private static readonly Color SlotLight = Color.FromRgb(116, 101, 80);\n    private static readonly (string Id, string Name)[] Targets =\n    {\n        ("minecraft:torch", "Факел (4 шт.)"),\n        ("minecraft:bread", "Хлеб"),\n        ("minecraft:bucket", "Ведро"),\n        ("minecraft:oak_boat", "Дубовая лодка"),\n        ("minecraft:wooden_pickaxe", "Деревянная кирка"),\n        ("minecraft:wooden_axe", "Деревянный топор")\n    };
     private InventoryState inventory = new();
     private readonly CraftingEngine engine = new(CaptchaRecipeCatalog.Create());
     private readonly CaptchaChallengeGenerator generator = new();
