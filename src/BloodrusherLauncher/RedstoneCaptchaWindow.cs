@@ -341,8 +341,20 @@ internal sealed class RedstoneCaptchaWindow : Window
             completed = true;
             status.Text = "СИГНАЛ ДОШЁЛ ДО TNT! Проверка пройдена.";
             status.Foreground = new SolidColorBrush(Color.FromRgb(255, 104, 112));
-            DialogResult = true;
-            Close();
+
+            // Keep the completed redstone path visible briefly so the active
+            // sprite state is actually seen before the CAPTCHA window closes.
+            var successTimer = new System.Windows.Threading.DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(650)
+            };
+            successTimer.Tick += (_, _) =>
+            {
+                successTimer.Stop();
+                DialogResult = true;
+                Close();
+            };
+            successTimer.Start();
         }
         else
         {
