@@ -482,7 +482,7 @@ internal static class Program
         collect.SetCraftingSlot(0, new InventoryStack("minecraft:coal", 7));
         Equal(17, collect.CollectMatchingItems("minecraft:coal"), "double-click collect moves matching items to cursor");
         Equal(64, collect.Cursor!.Count, "double-click collect fills cursor stack");
-        Equal(0, collect.GetSlot(0)!.Count + collect.GetCraftingSlot(0)!.Count, "double-click collect empties source stacks");
+        Equal(0, (collect.GetSlot(0)?.Count ?? 0) + (collect.GetCraftingSlot(0)?.Count ?? 0), "double-click collect empties source stacks");
     }
 
     private static void TestCraftingRecipeMatching()
