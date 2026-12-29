@@ -666,10 +666,10 @@ public sealed class OrderCheckoutWindow : UserControl
 
     private async void RetryAsync()
     {
-        if (busy || order is null || order.PaymentMethodId is null) return;
+        if (busy || order is null) return;
         busy = true;
         RenderProcessing();
-        var result = await checkout.RetryAsync(order.Id, order.PaymentMethodId);
+        var result = await checkout.RetryAsync(order.Id, "sbp");
         busy = false;
         if (result.Value is not null) order = result.Value;
         if (result.Succeeded) { selectedMethodId = "sbp"; screen = Screen.Payment; Render(); }
