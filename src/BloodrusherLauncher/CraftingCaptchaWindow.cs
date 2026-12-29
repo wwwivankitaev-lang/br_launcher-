@@ -23,6 +23,7 @@ internal sealed class CraftingCaptchaWindow : Window
     {
         ("minecraft:torch", "Факел (4 шт.)"),
         ("minecraft:bread", "Хлеб"),
+        ("minecraft:white_bed", "Белая кровать"),
         ("minecraft:bucket", "Ведро"),
         ("minecraft:oak_boat", "Дубовая лодка"),
         ("minecraft:wooden_pickaxe", "Деревянная кирка"),
