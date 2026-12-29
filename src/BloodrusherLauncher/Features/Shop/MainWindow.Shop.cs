@@ -1,5 +1,7 @@
 using System.Linq;
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media.Effects;
 
 namespace BloodrusherLauncher;
 
@@ -8,35 +10,48 @@ public partial class MainWindow
     private void Shop()
         => PageContent.Children.Add(new ShopPageView(pageContext, shopPageViewModel, demoCheckoutService, demoLedgerService));
 
-    private void OpenCheckout(string productId)
+    private void ShowCheckoutPanel(OrderCheckoutWindow panel)
     {
-        var window = new OrderCheckoutWindow(pageContext, demoCheckoutService, this, productId)
+        if (CheckoutOverlay.Children.Count > 1)
         {
-            Owner = this
-        };
-        window.ShowDialog();
+            if (CheckoutOverlay.Children[1] is OrderCheckoutWindow previous)
+                previous.CloseRequested -= CloseCheckoutPanel;
+            CheckoutOverlay.Children.RemoveAt(1);
+        }
+
+        panel.CloseRequested += CloseCheckoutPanel;
+        panel.HorizontalAlignment = HorizontalAlignment.Center;
+        panel.VerticalAlignment = VerticalAlignment.Center;
+        panel.Margin = new Thickness(18);
+        CheckoutOverlay.Children.Add(panel);
+        CheckoutOverlay.Visibility = Visibility.Visible;
+        CheckoutOverlay.IsHitTestVisible = true;
+        LauncherViewbox.Effect = new BlurEffect { Radius = 9 };
+    }
+
+    private void CloseCheckoutPanel()
+    {
+        if (CheckoutOverlay.Children.Count > 1)
+        {
+            if (CheckoutOverlay.Children[1] is OrderCheckoutWindow panel)
+                panel.CloseRequested -= CloseCheckoutPanel;
+            CheckoutOverlay.Children.RemoveAt(1);
+        }
+
+        CheckoutOverlay.Visibility = Visibility.Collapsed;
+        CheckoutOverlay.IsHitTestVisible = false;
+        LauncherViewbox.Effect = null;
         RefreshShopAccountBalance();
     }
+
+    private void OpenCheckout(string productId)
+        => ShowCheckoutPanel(new OrderCheckoutWindow(pageContext, demoCheckoutService, productId));
 
     private void OpenOrderHistory()
-    {
-        var window = new OrderCheckoutWindow(pageContext, demoCheckoutService, this)
-        {
-            Owner = this
-        };
-        window.ShowDialog();
-        RefreshShopAccountBalance();
-    }
+        => ShowCheckoutPanel(new OrderCheckoutWindow(pageContext, demoCheckoutService));
 
     private void OpenCoinTopUp()
-    {
-        var window = new OrderCheckoutWindow(pageContext, demoCheckoutService, this, showCoinPackages: true)
-        {
-            Owner = this
-        };
-        window.ShowDialog();
-        RefreshShopAccountBalance();
-    }
+        => ShowCheckoutPanel(new OrderCheckoutWindow(pageContext, demoCheckoutService, showCoinPackages: true));
 
     private void RefreshShopAccountBalance()
         => PageContent.Children.OfType<ShopPageView>().FirstOrDefault()?.RefreshAccountBalance();
