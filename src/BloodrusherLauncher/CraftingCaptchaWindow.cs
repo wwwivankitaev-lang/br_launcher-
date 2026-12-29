@@ -104,47 +104,19 @@ internal sealed class CraftingCaptchaWindow : Window
         root.Children.Add(instruction);
 
         var game = new Grid();
-        game.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        game.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(300) });
+        game.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        game.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        var inventoryPanel = MakePanel();
-        var inventoryStack = new StackPanel();
-        inventoryStack.Children.Add(SectionLabel("ИНВЕНТАРЬ"));
-        var mainInventory = new UniformGrid { Rows = 3, Columns = 9, HorizontalAlignment = HorizontalAlignment.Center };
-        for (var i = 9; i < 36; i++)
-        {
-            var slot = CreateSlot();
-            playerSlots[i] = slot;
-            var index = i;
-            slot.Click += (_, _) => OnPlayerSlotClick(index);
-            slot.PreviewMouseRightButtonUp += (_, e) => { e.Handled = true; inventory.RightClickPlayerSlot(index); RefreshAll(); };
-            mainInventory.Children.Add(slot);
-        }
-        inventoryStack.Children.Add(mainInventory);
-        inventoryStack.Children.Add(new Border { Height = 12, Background = Brushes.Transparent });
-        inventoryStack.Children.Add(SectionLabel("ПАНЕЛЬ БЫСТРОГО ДОСТУПА"));
-        var hotbar = new UniformGrid { Rows = 1, Columns = 9, HorizontalAlignment = HorizontalAlignment.Center };
-        for (var i = 0; i < 9; i++)
-        {
-            var slot = CreateSlot();
-            playerSlots[i] = slot;
-            var index = i;
-            slot.Click += (_, _) => OnPlayerSlotClick(index);
-            hotbar.Children.Add(slot);
-        }
-        inventoryStack.Children.Add(hotbar);
-        inventoryPanel.Child = inventoryStack;
-        Grid.SetColumn(inventoryPanel, 0);
-        game.Children.Add(inventoryPanel);
-
+        // Crafting row: 3x3 grid, arrow and result slot. No extra slot beneath the arrow.
         var craftPanel = MakePanel();
-        craftPanel.Margin = new Thickness(14, 0, 0, 0);
+        craftPanel.HorizontalAlignment = HorizontalAlignment.Left;
+        craftPanel.Margin = new Thickness(0, 0, 0, 18);
         var craftStack = new StackPanel();
-        craftStack.Children.Add(SectionLabel("РАБОЧИЙ СТОЛ"));
-        var craftArea = new Grid { Margin = new Thickness(4, 10, 4, 8) };
-        craftArea.ColumnDefinitions.Add(new ColumnDefinition());
+        craftStack.Children.Add(SectionLabel("СОЗДАНИЕ ПРЕДМЕТА"));
+        var craftArea = new Grid { Margin = new Thickness(4, 8, 4, 4) };
         craftArea.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        craftArea.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        craftArea.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(74) });
+        craftArea.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(76) });
         var craftGrid = new UniformGrid { Rows = 3, Columns = 3 };
         for (var i = 0; i < 9; i++)
         {
@@ -159,31 +131,63 @@ internal sealed class CraftingCaptchaWindow : Window
         var arrow = new TextBlock
         {
             Text = "➜",
-            FontSize = 30,
+            FontSize = 34,
             Foreground = Brush("#FFE7D2AA"),
             VerticalAlignment = VerticalAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(8, 0, 8, 0)
+            HorizontalAlignment = HorizontalAlignment.Center
         };
         Grid.SetColumn(arrow, 1);
         craftArea.Children.Add(arrow);
-        resultSlot.Margin = new Thickness(0, 27, 0, 0);
+        resultSlot.Margin = new Thickness(2, 0, 2, 0);
+        resultSlot.VerticalAlignment = VerticalAlignment.Center;
+        resultSlot.HorizontalAlignment = HorizontalAlignment.Center;
         resultSlot.Click += (_, _) => TakeResult();
         Grid.SetColumn(resultSlot, 2);
         craftArea.Children.Add(resultSlot);
         craftStack.Children.Add(craftArea);
-        craftStack.Children.Add(new TextBlock
+        craftPanel.Child = craftStack;
+        Grid.SetRow(craftPanel, 0);
+        game.Children.Add(craftPanel);
+
+        // Player inventory is placed directly below the crafting area.
+        var inventoryPanel = MakePanel();
+        var inventoryStack = new StackPanel();
+        inventoryStack.Children.Add(SectionLabel("ИНВЕНТАРЬ"));
+        var mainInventory = new UniformGrid { Rows = 3, Columns = 9, HorizontalAlignment = HorizontalAlignment.Left };
+        for (var i = 9; i < 36; i++)
         {
-            Text = "ЛКМ — взять / положить   •   ПКМ — половина / один предмет\nShift + клик — быстро переместить",
+            var slot = CreateSlot();
+            playerSlots[i] = slot;
+            var index = i;
+            slot.Click += (_, _) => OnPlayerSlotClick(index);
+            slot.PreviewMouseRightButtonUp += (_, e) => { e.Handled = true; inventory.RightClickPlayerSlot(index); RefreshAll(); };
+            mainInventory.Children.Add(slot);
+        }
+        inventoryStack.Children.Add(mainInventory);
+        inventoryStack.Children.Add(new Border { Height = 10, Background = Brushes.Transparent });
+        var hotbar = new UniformGrid { Rows = 1, Columns = 9, HorizontalAlignment = HorizontalAlignment.Left };
+        for (var i = 0; i < 9; i++)
+        {
+            var slot = CreateSlot();
+            playerSlots[i] = slot;
+            var index = i;
+            slot.Click += (_, _) => OnPlayerSlotClick(index);
+            slot.PreviewMouseRightButtonUp += (_, e) => { e.Handled = true; inventory.RightClickPlayerSlot(index); RefreshAll(); };
+            hotbar.Children.Add(slot);
+        }
+        inventoryStack.Children.Add(hotbar);
+        inventoryStack.Children.Add(new TextBlock
+        {
+            Text = "ЛКМ — взять / положить   •   ПКМ — половина / один предмет   •   Shift + клик — быстро переместить",
             Foreground = Brush("#FFD0C0A7"),
             FontSize = 10,
-            TextAlignment = TextAlignment.Center,
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 4, 0, 12)
+            Margin = new Thickness(2, 10, 2, 0)
         });
-        craftPanel.Child = craftStack;
-        Grid.SetColumn(craftPanel, 1);
-        game.Children.Add(craftPanel);
+        inventoryPanel.Child = inventoryStack;
+        Grid.SetRow(inventoryPanel, 1);
+        game.Children.Add(inventoryPanel);
+
         Grid.SetRow(game, 2);
         root.Children.Add(game);
 
