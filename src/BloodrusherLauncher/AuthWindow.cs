@@ -209,12 +209,36 @@ public sealed class AuthWindow : Window
         recoveryCode = AddTextField(form, "Код подтверждения", "Введите код из письма");
         password = AddPasswordField(form, "Новый пароль", "Введите новый пароль");
         confirmPassword = AddPasswordField(form, "Повторите новый пароль", "Повторите новый пароль");
-        form.Children.Add(PrimaryButton("ОТПРАВИТЬ КОД", () =>
+        form.Children.Add(SecondaryButton("ОТПРАВИТЬ КОД", () =>
         {
             if (string.IsNullOrWhiteSpace(email?.Text) || !email.Text.Contains('@') || !email.Text.Contains('.'))
                 SetMessage("Сначала введите корректный адрес электронной почты.", true);
             else
                 SetMessage("Отправка письма станет доступна после подключения почтового сервиса.", false);
+        }));
+        form.Children.Add(PrimaryButton("ИЗМЕНИТЬ ПАРОЛЬ", () =>
+        {
+            if (string.IsNullOrWhiteSpace(email?.Text) || !email.Text.Contains('@') || !email.Text.Contains('.'))
+            {
+                SetMessage("Введите корректный адрес электронной почты.", true);
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(recoveryCode?.Text))
+            {
+                SetMessage("Введите код подтверждения из письма.", true);
+                return;
+            }
+            if (string.IsNullOrEmpty(password?.Password) || password.Password.Length < 8)
+            {
+                SetMessage("Новый пароль должен содержать не менее 8 символов.", true);
+                return;
+            }
+            if (password.Password != confirmPassword?.Password)
+            {
+                SetMessage("Пароли не совпадают.", true);
+                return;
+            }
+            SetMessage("Форма заполнена. Изменение пароля станет доступно после подключения сервера и почтового сервиса.", false);
         }));
         form.Children.Add(CenterLine("Вспомнили пароль? ", "Вернуться ко входу", ShowLogin));
         form.Children.Add(DemoNotice());
@@ -333,6 +357,25 @@ public sealed class AuthWindow : Window
         FontSize = 12,
         FontWeight = FontWeights.Medium
     };
+
+    private Button SecondaryButton(string text, Action action)
+    {
+        var button = new Button
+        {
+            Content = text,
+            Height = 38,
+            Margin = new Thickness(0, 5, 0, 4),
+            Background = Brush("#FF24242E"),
+            Foreground = foreground,
+            BorderBrush = border,
+            BorderThickness = new Thickness(1),
+            FontSize = 12,
+            FontWeight = FontWeights.SemiBold,
+            Cursor = Cursors.Hand
+        };
+        button.Click += (_, _) => action();
+        return button;
+    }
 
     private Button PrimaryButton(string text, Action action)
     {
