@@ -18,10 +18,10 @@ public sealed class DemoPaymentProvider : IPaymentProvider, IDemoPaymentScenario
     {
         this.timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         ArgumentNullException.ThrowIfNull(configuration);
+        // The launcher currently exposes one checkout method: SBP.
         Methods = new[]
         {
-            new PaymentMethodOption("sbp", "СБП", "Демонстрационный QR-код без платёжных реквизитов.", "▦", configuration.SbpEnabled),
-            new PaymentMethodOption("card", "Банковская карта", "Только тестовый экран. Данные не сохраняются и не отправляются.", "▭", configuration.CardEnabled)
+            new PaymentMethodOption("sbp", "СБП", "Демонстрационный QR-код без платёжных реквизитов.", "▦", configuration.SbpEnabled)
         };
         methods = Methods.ToDictionary(x => x.Id, StringComparer.Ordinal);
     }
