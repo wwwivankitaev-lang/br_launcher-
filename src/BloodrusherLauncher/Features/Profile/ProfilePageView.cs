@@ -29,6 +29,7 @@ public sealed class ProfilePageView : UserControl
         ArgumentNullException.ThrowIfNull(characterPreview);
         ArgumentNullException.ThrowIfNull(characterControls);
         DataContext = viewModel;
+        Background = Brushes.Transparent;
         Content = Build(characterPreview, characterControls);
     }
 
@@ -55,6 +56,7 @@ public sealed class ProfilePageView : UserControl
     private UIElement Build(FrameworkElement preview, FrameworkElement controls)
     {
         var columns = TwoColumns(1.08, .92);
+        columns.Background = Brushes.Transparent;
         columns.Tag = "FillRemainingSpace";
 
         var character = new StackPanel { HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -67,7 +69,14 @@ public sealed class ProfilePageView : UserControl
         characterHint.Margin = new Thickness(8, 8, 8, 2);
         character.Children.Add(characterHint);
         character.Children.Add(controls);
-        columns.Children.Add(C(character, new Thickness(12)));
+        columns.Children.Add(new Border
+        {
+            Background = Brushes.Transparent,
+            BorderBrush = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(12),
+            Child = character
+        });
 
         var right = S(T("Статистика персонажа", 15, true));
         var statGrid = ResponsiveGrid(2, 2, 1);
