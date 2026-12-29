@@ -384,41 +384,65 @@ internal sealed class RedstoneCaptchaWindow : Window
         return active;
     }
 
+    private static readonly Dictionary<string, System.Windows.Media.Imaging.BitmapImage> TileTextureCache = new(StringComparer.Ordinal);
+
+    private static System.Windows.Media.Imaging.BitmapImage GetTileTexture(string assetName)
+    {
+        if (TileTextureCache.TryGetValue(assetName, out var cached))
+            return cached;
+
+        var image = new System.Windows.Media.Imaging.BitmapImage();
+        image.BeginInit();
+        image.UriSource = new Uri(
+            $"pack://application:,,,/BloodrusherLauncher;component/Assets/RedstoneCaptcha/{assetName}.png",
+            UriKind.Absolute);
+        image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+        image.EndInit();
+        image.Freeze();
+        TileTextureCache.Add(assetName, image);
+        return image;
+    }
+
     private void DrawTile(int row, int col, bool active)
     {
-        var canvas = new Canvas { Width = 64, Height = 64 };
-        var color = active ? Color.FromRgb(255, 55, 66) : Color.FromRgb(132, 133, 146);
-        foreach (var port in tiles[row, col].Ports)
+        var ports = tiles[row, col].Ports.OrderBy(port => port).ToArray();
+        var rotation = 0d;
+        string shape;
+
+        if (ports.Length == 2 && ((ports[0] == 0 && ports[1] == 2) || (ports[0] == 1 && ports[1] == 3)))
         {
-            var (x, y) = port switch
-            {
-                0 => (32d, 2d),
-                1 => (62d, 32d),
-                2 => (32d, 62d),
-                _ => (2d, 32d)
-            };
-            var line = new Line
-            {
-                X1 = 32, Y1 = 32, X2 = x, Y2 = y,
-                Stroke = new SolidColorBrush(color),
-                StrokeThickness = active ? 7 : 5,
-                StrokeStartLineCap = PenLineCap.Round,
-                StrokeEndLineCap = PenLineCap.Round
-            };
-            canvas.Children.Add(line);
+            shape = "straight";
+            rotation = ports[0] == 0 ? 90 : 0;
         }
-        var center = new Ellipse
+        else if (ports.Length == 2)
         {
-            Width = 11, Height = 11,
-            Fill = new SolidColorBrush(active ? Colors.White : color)
+            (shape, rotation) = (ports[0], ports[1]) switch
+            {
+                (0, 1) => ("corner_up_right", 0d),
+                (1, 2) => ("corner_down_right", 0d),
+                (2, 3) => ("corner_up_right", 180d),
+                (0, 3) => ("corner_down_right", 180d),
+                _ => ("straight", 0d)
+            };
+        }
+        else
+        {
+            shape = "straight";
+        }
+
+        var state = active ? "on" : "off";
+        var image = new Image
+        {
+            Width = 64,
+            Height = 64,
+            Stretch = Stretch.Fill,
+            Source = GetTileTexture($"redstone_{shape}_{state}"),
+            RenderTransform = new RotateTransform(rotation, 32, 32),
+            SnapsToDevicePixels = true
         };
-        canvas.Children.Add(center);
-        Canvas.SetLeft(center, 26.5);
-        Canvas.SetTop(center, 26.5);
-        buttons[row, col].Content = canvas;
-        buttons[row, col].Background = new SolidColorBrush(active
-            ? Color.FromRgb(75, 20, 29)
-            : Color.FromRgb(37, 37, 48));
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
+        buttons[row, col].Content = image;
+        buttons[row, col].Background = Brushes.Transparent;
         buttons[row, col].BorderBrush = new SolidColorBrush(active
             ? Color.FromRgb(230, 60, 72)
             : Color.FromRgb(70, 67, 78));
