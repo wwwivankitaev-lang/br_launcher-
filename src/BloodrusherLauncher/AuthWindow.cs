@@ -167,6 +167,15 @@ public sealed class AuthWindow : Window
 
     private void ShowRegistration()
     {
+        var captcha = new RedstoneCaptchaWindow(GetThemeName()) { Owner = this };
+        if (captcha.ShowDialog() != true) return;
+        ShowRegistrationForm();
+    }
+
+    private string GetThemeName() => accent.ToString();
+
+    private void ShowRegistrationForm()
+    {
         StopCallTimer();
         currentPage = "register";
         content.Children.Clear();
@@ -208,6 +217,13 @@ public sealed class AuthWindow : Window
     }
 
     private void ShowRecovery()
+    {
+        var captcha = new RedstoneCaptchaWindow(GetThemeName()) { Owner = this };
+        if (captcha.ShowDialog() != true) return;
+        ShowRecoveryForm();
+    }
+
+    private void ShowRecoveryForm()
     {
         StopCallTimer();
         currentPage = "recovery";
