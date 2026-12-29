@@ -33,20 +33,9 @@ internal sealed class CraftingCaptchaWindow : Window
             ("minecraft:stick", "Палки (4 шт.)"),
             ("minecraft:torch", "Факелы (4 шт.)"),
             ("minecraft:bucket", "Ведро"),
-            ("minecraft:white_bed", "Белая кровать"),
             ("minecraft:bread", "Хлеб"),
             ("minecraft:oak_boat", "Дубовая лодка")
         };
-
-        var woods = new Dictionary<string, string>
-        {
-            ["oak"] = "Дубовые доски", ["spruce"] = "Еловые доски", ["birch"] = "Берёзовые доски",
-            ["jungle"] = "Тропические доски", ["acacia"] = "Акациевые доски", ["dark_oak"] = "Доски из тёмного дуба",
-            ["mangrove"] = "Мангровые доски", ["cherry"] = "Вишнёвые доски", ["bamboo"] = "Бамбуковые доски",
-            ["crimson"] = "Багровые доски", ["warped"] = "Искажённые доски", ["pale_oak"] = "Доски из бледного дуба"
-        };
-        foreach (var (id, name) in woods)
-            targets.Add(($"minecraft:{id}_planks", name));
 
         var tiers = new Dictionary<string, (string Masculine, string Feminine)>
         {
@@ -104,8 +93,6 @@ internal sealed class CraftingCaptchaWindow : Window
             "mangrove_log" => "Мангровое бревно",
             "cherry_log" => "Вишнёвое бревно",
             "bamboo_block" => "Блок бамбука",
-            "crimson_stem" => "Багровый стебель",
-            "warped_stem" => "Искажённый стебель",
             "pale_oak_log" => "Бревно бледного дуба",
             "oak_planks" => "Дубовые доски",
             "acacia_planks" => "Акациевые доски",
@@ -554,12 +541,6 @@ internal sealed class CraftingCaptchaWindow : Window
         try
         {
             var name = itemId.Split(':').Last();
-            // These block items use a deliberately flat, front-facing pixel-art
-            // presentation so they match the rest of the inventory sprites.
-            if (name == "chest")
-                return CreateChestIcon(size);
-            if (name == "white_bed")
-                return CreateWhiteBedVisual(size);
 
             var sprite = new Image
             {
@@ -601,64 +582,6 @@ internal sealed class CraftingCaptchaWindow : Window
         }
     }
 
-    private static FrameworkElement CreateChestIcon(double size)
-    {
-        var visual = new DrawingVisual();
-        using (var dc = visual.RenderOpen())
-        {
-            // Compact, front-facing chest icon. The source chest PNG is a UV atlas,
-            // not an inventory sprite, so it must not be stretched into the slot.
-            Pixel(dc, "#FF292929", 4, 7, 24, 20);
-            Pixel(dc, "#FF8A5A2B", 5, 8, 22, 7);
-            Pixel(dc, "#FF6F431F", 5, 15, 22, 11);
-            Pixel(dc, "#FFB77A3D", 7, 9, 18, 4);
-            Pixel(dc, "#FF9B642F", 7, 16, 18, 7);
-            Pixel(dc, "#FF3D2818", 5, 13, 22, 2);
-            Pixel(dc, "#FF4B321C", 7, 18, 18, 1);
-            Pixel(dc, "#FFE1B65C", 14, 13, 4, 7);
-            Pixel(dc, "#FF6A471F", 15, 14, 2, 4);
-            Pixel(dc, "#FF3A2414", 6, 26, 4, 2);
-            Pixel(dc, "#FF3A2414", 22, 26, 4, 2);
-        }
-        return CreatePixelImage(visual, size);
-    }
-
-    private static FrameworkElement CreateWhiteBedVisual(double size)
-    {
-        var visual = new DrawingVisual();
-        using (var dc = visual.RenderOpen())
-        {
-            // Flat side-view item icon, matching the 2D inventory treatment.
-            Pixel(dc, "#FF292929", 3, 9, 26, 17);
-            Pixel(dc, "#FF7A4A24", 4, 19, 24, 6);
-            Pixel(dc, "#FF9B642F", 5, 18, 22, 5);
-            Pixel(dc, "#FFEEEEEE", 4, 10, 24, 8);
-            Pixel(dc, "#FFFFFFFF", 6, 9, 19, 7);
-            Pixel(dc, "#FFD6D6D6", 6, 15, 20, 3);
-            Pixel(dc, "#FFB8B8B8", 7, 10, 7, 3);
-            Pixel(dc, "#FF7A4A24", 4, 24, 4, 4);
-            Pixel(dc, "#FF7A4A24", 24, 24, 4, 4);
-            Pixel(dc, "#FF292929", 4, 27, 4, 1);
-            Pixel(dc, "#FF292929", 24, 27, 4, 1);
-        }
-        return CreatePixelImage(visual, size);
-    }
-
-    private static void Pixel(DrawingContext dc, string color, int x, int y, int width, int height)
-    {
-        dc.DrawRectangle(Brush(color), null, new Rect(x, y, width, height));
-    }
-
-    private static FrameworkElement CreatePixelImage(DrawingVisual visual, double size)
-    {
-        var bitmap = new RenderTargetBitmap(32, 32, 96, 96, PixelFormats.Pbgra32);
-        bitmap.Render(visual);
-        bitmap.Freeze();
-        var image = new Image { Source = bitmap, Width = size, Height = size, Stretch = Stretch.Uniform };
-        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
-        return image;
-    }
-
     private static BitmapSource LoadItemTexture(string itemId)
     {
         var name = itemId.Split(':').Last();
@@ -680,9 +603,17 @@ internal sealed class CraftingCaptchaWindow : Window
         image.BeginInit();
         image.UriSource = uri;
         image.CacheOption = BitmapCacheOption.OnLoad;
-        image.EndInit();
-        image.Freeze();
-        return image;
+        try
+        {
+            image.EndInit();
+            image.Freeze();
+            return image;
+        }
+        catch (IOException)
+        {
+            // Keep one missing item texture from terminating the CAPTCHA window.
+            throw;
+        }
     }
 
     private static BitmapSource ComposeLeatherArmor(BitmapSource baseSource, BitmapSource overlaySource)
