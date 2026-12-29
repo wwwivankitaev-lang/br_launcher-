@@ -725,7 +725,7 @@ internal static class Program
         Equal(500, checkout.FindOrder(coinOrder.Id)!.BrAmount, "coin grant is kept in order history");
 
         var failedOrder = checkout.CreateOrder("priv-vip").Value!;
-        var failedAttempt = await checkout.BeginPaymentAsync(failedOrder.Id, "card");
+        var failedAttempt = await checkout.BeginPaymentAsync(failedOrder.Id, "sbp");
         var balanceBeforeFailedOrder = checkout.BrBalance;
         var failed = await checkout.SimulatePaymentAsync(failedOrder.Id, failedAttempt.Value!.PaymentAttemptId!, DemoPaymentOutcome.Fail);
         Equal(DemoOrderStatus.Failed, failed.Value!.Status, "failed payment status");
@@ -763,14 +763,6 @@ internal static class Program
         TestDemoPromoExpiryAndPersistence();
         TestSupportAttachmentsPersistLocally();
         TestDemoLedgerPersistence();
-        Equal(true, DemoCardValidator.IsValidCardNumber("9999 0000 0000 0004"), "accept synthetic demo card number");
-        Equal(false, DemoCardValidator.IsValidCardNumber("4242 4242 4242 4242"), "reject real-network card prefix");
-        Equal(true, DemoCardValidator.IsValidCardholderName("IVAN TEST"), "accept latin cardholder name");
-        Equal(false, DemoCardValidator.IsValidCardholderName("ИВАН ТЕСТ"), "reject non-latin cardholder name");
-        Equal(true, DemoCardValidator.IsValidExpiry("12/30"), "accept non-expired card");
-        Equal(false, DemoCardValidator.IsValidExpiry("13/30"), "reject invalid expiry month");
-        Equal(true, DemoCardValidator.IsValidCvv("123"), "accept demo CVV shape");
-        Equal(false, DemoCardValidator.IsValidCvv("12x"), "reject non-digit CVV");
         TestDemoCommerceLifecycle().GetAwaiter().GetResult();
 
         // Verify the new application foundation can be composed without WPF views.
