@@ -18,6 +18,23 @@ internal sealed class RedstoneCaptchaWindow : Window
     private readonly Tile[,] tiles = new Tile[Size, Size];
     private readonly Button[,] buttons = new Button[Size, Size];
     private readonly Grid board = new();
+    private readonly Grid outerBoard = new();
+    private readonly TextBlock sourceMarker = new()
+    {
+        Text = "🔥",
+        FontSize = 25,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center
+    };
+    private readonly TextBlock targetMarker = new()
+    {
+        Text = "TNT",
+        FontSize = 14,
+        FontWeight = FontWeights.Bold,
+        Foreground = Brushes.White,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center
+    };
     private readonly TextBlock status = new();
     private static readonly int[,] Directions = { { 0, -1 }, { 1, 0 }, { 0, 1 }, { -1, 0 } };
     private Puzzle puzzle = null!;
@@ -81,11 +98,10 @@ internal sealed class RedstoneCaptchaWindow : Window
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
-        var outer = new Grid();
         for (var i = 0; i < 6; i++)
         {
-            outer.RowDefinitions.Add(new RowDefinition { Height = i is 0 or 5 ? new GridLength(42) : new GridLength(72) });
-            outer.ColumnDefinitions.Add(new ColumnDefinition { Width = i is 0 or 5 ? new GridLength(42) : new GridLength(72) });
+            outerBoard.RowDefinitions.Add(new RowDefinition { Height = i is 0 or 5 ? new GridLength(42) : new GridLength(72) });
+            outerBoard.ColumnDefinitions.Add(new ColumnDefinition { Width = i is 0 or 5 ? new GridLength(42) : new GridLength(72) });
         }
         board.Width = 288;
         board.Height = 288;
@@ -117,14 +133,13 @@ internal sealed class RedstoneCaptchaWindow : Window
         }
         Grid.SetRow(board, 1);
         Grid.SetColumn(board, 1);
-        outer.Children.Add(board);
+        Grid.SetRowSpan(board, Size);
+        Grid.SetColumnSpan(board, Size);
+        outerBoard.Children.Add(board);
 
-        NewPuzzle();
-        var source = new TextBlock { Text = "🔥", FontSize = 25, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        var target = new TextBlock { Text = "🧨", FontSize = 25, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        PlaceMarker(outer, source, true);
-        PlaceMarker(outer, target, false);
-        boardFrame.Child = outer;
+        outerBoard.Children.Add(sourceMarker);
+        outerBoard.Children.Add(targetMarker);
+        boardFrame.Child = outerBoard;
         Grid.SetRow(boardFrame, 2);
         root.Children.Add(boardFrame);
 
@@ -145,23 +160,29 @@ internal sealed class RedstoneCaptchaWindow : Window
         Grid.SetRow(actions, 4);
         root.Children.Add(actions);
         Content = root;
+        NewPuzzle();
     }
 
-    private void PlaceMarker(Grid outer, TextBlock marker, bool isSource)
+    private void UpdateMarkerPositions()
     {
-        var cell = isSource ? puzzle.Start : puzzle.Finish;
-        var side = isSource ? puzzle.StartSide : puzzle.FinishSide;
+        PlaceMarker(sourceMarker, puzzle.Start, puzzle.StartSide);
+        PlaceMarker(targetMarker, puzzle.Finish, puzzle.FinishSide);
+    }
+
+    private static void PlaceMarker(UIElement marker, int cell, int side)
+    {
         var row = cell / Size + 1;
         var col = cell % Size + 1;
-        if (side == 0) row = 0;
-        else if (side == 1) col = 5;
-        else if (side == 2) row = 5;
-        else col = 0;
-        if (side == 0 || side == 2) Grid.SetColumn(marker, col);
-        else Grid.SetRow(marker, row);
+        switch (side)
+        {
+            case 0: row = 0; break;
+            case 1: col = Size + 1; break;
+            case 2: row = Size + 1; break;
+            case 3: col = 0; break;
+        }
+
         Grid.SetRow(marker, row);
         Grid.SetColumn(marker, col);
-        outer.Children.Add(marker);
     }
 
     private Button MakeButton(string text, Brush background, Action action)
@@ -188,6 +209,7 @@ internal sealed class RedstoneCaptchaWindow : Window
     {
         completed = false;
         puzzle = GeneratePuzzle();
+        UpdateMarkerPositions();
         for (var row = 0; row < Size; row++)
         for (var col = 0; col < Size; col++)
         {
