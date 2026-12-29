@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Controls.Primitives;
 using System.Windows.Shapes;
 using Bloodrusher.Core.Crafting;
 
@@ -23,7 +24,7 @@ internal sealed class CraftingCaptchaWindow : Window
     private readonly CaptchaChallengeGenerator generator = new();
     private readonly Button[] playerSlots = new Button[36];
     private readonly Button[] craftingSlots = new Button[9];
-    private readonly Border resultSlot = new();
+    private readonly Button resultSlot = CreateSlot(64);
     private readonly TextBlock status = new();
     private readonly TextBlock targetTitle = new();
     private readonly string theme;
@@ -153,9 +154,8 @@ internal sealed class CraftingCaptchaWindow : Window
         };
         Grid.SetColumn(arrow, 1);
         craftArea.Children.Add(arrow);
-        resultSlot = CreateSlot(64);
         resultSlot.Margin = new Thickness(0, 27, 0, 0);
-        resultSlot.MouseLeftButtonUp += (_, _) => TakeResult();
+        resultSlot.Click += (_, _) => TakeResult();
         Grid.SetColumn(resultSlot, 2);
         craftArea.Children.Add(resultSlot);
         craftStack.Children.Add(craftArea);
@@ -201,6 +201,7 @@ internal sealed class CraftingCaptchaWindow : Window
         currentMatch = null;
         inventory.ReturnCursorToInventory();
         inventory.ClearCraftingGrid();
+        for (var i = 0; i < InventoryState.PlayerSlotCount; i++) inventory.SetSlot(i, null);
         challenge = generator.Create("minecraft:torch", distractorSlots: 8);
         for (var i = 0; i < InventoryState.PlayerSlotCount; i++)
             inventory.SetSlot(i, challenge.InitialInventory[i]);
@@ -288,8 +289,7 @@ internal sealed class CraftingCaptchaWindow : Window
                 Width = 38,
                 Height = 38,
                 Stretch = Stretch.Uniform,
-                SnapsToDevicePixels = true,
-                RenderOptions = { }
+                SnapsToDevicePixels = true
             };
             RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
             grid.Children.Add(image);
