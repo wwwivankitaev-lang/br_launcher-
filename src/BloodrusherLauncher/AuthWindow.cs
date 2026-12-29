@@ -19,6 +19,7 @@ public sealed class AuthWindow : Window
     private readonly Brush accent;
     private readonly Brush foreground = Brush("#FFF4F2F2");
     private readonly Brush muted = Brush("#FFA9A5AA");
+    private readonly string themeName;
     private readonly Grid content = new();
     private TextBlock message = new();
     private string currentPage = "login";
@@ -34,7 +35,8 @@ public sealed class AuthWindow : Window
 
     public AuthWindow(string theme)
     {
-        var normalized = (theme ?? string.Empty).ToLowerInvariant();
+        themeName = theme ?? string.Empty;
+        var normalized = themeName.ToLowerInvariant();
         accent = normalized.Contains("миф") || normalized.Contains("myth")
             ? Brush("#FF9A72E8")
             : normalized.Contains("тём") || normalized.Contains("тем") || normalized.Contains("dark")
@@ -172,7 +174,7 @@ public sealed class AuthWindow : Window
         ShowRegistrationForm();
     }
 
-    private string GetThemeName() => accent.ToString();
+    private string GetThemeName() => themeName;
 
     private void ShowRegistrationForm()
     {
