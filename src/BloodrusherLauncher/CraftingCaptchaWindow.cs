@@ -40,6 +40,8 @@ internal sealed class CraftingCaptchaWindow : Window
     private CaptchaChallenge challenge = null!;
     private RecipeMatch? currentMatch;
     private bool completed;
+    private readonly Canvas cursorLayer = new() { IsHitTestVisible = false };
+    private readonly Grid cursorItemVisual = new() { Width = 48, Height = 48, Visibility = Visibility.Collapsed };
 
     public CraftingCaptchaWindow(string theme)
     {
@@ -202,6 +204,14 @@ internal sealed class CraftingCaptchaWindow : Window
         Grid.SetRow(footer, 3);
         root.Children.Add(footer);
 
+        // A non-interactive overlay renders the held stack under the actual mouse cursor.
+        cursorLayer.Children.Add(cursorItemVisual);
+        Grid.SetRowSpan(cursorLayer, 4);
+        Panel.SetZIndex(cursorLayer, 1000);
+        root.Children.Add(cursorLayer);
+        MouseMove += (_, e) => UpdateCursorVisual(e.GetPosition(root));
+        Deactivated += (_, _) => { if (inventory.Cursor is not null) { inventory.ReturnCursorToInventory(); RefreshAll(); } };
+
         Content = root;
         NewChallenge();
     }
@@ -286,6 +296,49 @@ internal sealed class CraftingCaptchaWindow : Window
             SetSlotContent(resultSlot, new InventoryStack(currentMatch.Recipe.ResultItemId, currentMatch.Recipe.ResultCount));
         else
             SetSlotContent(resultSlot, null);
+        UpdateCursorVisual(Mouse.GetPosition((IInputElement)Content));
+    }
+
+    private void UpdateCursorVisual(Point position)
+    {
+        var held = inventory.Cursor;
+        if (held is null)
+        {
+            cursorItemVisual.Visibility = Visibility.Collapsed;
+            cursorItemVisual.Children.Clear();
+            return;
+        }
+
+        cursorItemVisual.Children.Clear();
+        var image = new Image
+        {
+            Source = LoadItemTexture(held.ItemId),
+            Width = 40,
+            Height = 40,
+            Stretch = Stretch.Uniform,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            SnapsToDevicePixels = true
+        };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
+        cursorItemVisual.Children.Add(image);
+        if (held.Count > 1)
+        {
+            cursorItemVisual.Children.Add(new TextBlock
+            {
+                Text = held.Count.ToString(),
+                Foreground = Brushes.White,
+                FontSize = 12,
+                FontWeight = FontWeights.Bold,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 2, ShadowDepth = 1, Opacity = 1 }
+            });
+        }
+
+        Canvas.SetLeft(cursorItemVisual, Math.Max(0, position.X + 10));
+        Canvas.SetTop(cursorItemVisual, Math.Max(0, position.Y + 10));
+        cursorItemVisual.Visibility = Visibility.Visible;
     }
 
     private static void SetSlotContent(ContentControl slot, InventoryStack? stack)
