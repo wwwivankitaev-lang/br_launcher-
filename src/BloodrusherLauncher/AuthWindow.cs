@@ -172,7 +172,7 @@ public sealed class AuthWindow : Window
 
     private void ShowRegistration()
     {
-        var captcha = new RedstoneCaptchaWindow(GetThemeName()) { Owner = this };
+        var captcha = new CraftingCaptchaWindow(GetThemeName()) { Owner = this };
         if (captcha.ShowDialog() != true) return;
         ShowCaptchaSuccessTransition(ShowRegistrationForm);
     }
@@ -287,7 +287,7 @@ public sealed class AuthWindow : Window
 
     private void ShowRecovery()
     {
-        var captcha = new RedstoneCaptchaWindow(GetThemeName()) { Owner = this };
+        var captcha = new CraftingCaptchaWindow(GetThemeName()) { Owner = this };
         if (captcha.ShowDialog() != true) return;
         ShowCaptchaSuccessTransition(ShowRecoveryForm);
     }
