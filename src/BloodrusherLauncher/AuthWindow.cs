@@ -143,7 +143,7 @@ public sealed class AuthWindow : Window
         Grid.SetColumn(forgot, 1);
         passwordRow.Children.Add(forgot);
         form.Children.Add(passwordRow);
-        password = AddPasswordField(form, "Пароль", "Введите пароль");
+        password = AddPasswordField(form, "Пароль", "Введите пароль", showLabel: false);
         form.Children.Add(PrimaryButton("ВОЙТИ", () =>
         {
             if (string.IsNullOrWhiteSpace(login?.Text) || string.IsNullOrEmpty(password?.Password))
@@ -209,31 +209,7 @@ public sealed class AuthWindow : Window
         recoveryCode = AddTextField(form, "Код подтверждения", "Введите код из письма");
         password = AddPasswordField(form, "Новый пароль", "Введите новый пароль");
         confirmPassword = AddPasswordField(form, "Повторите новый пароль", "Повторите новый пароль");
-        form.Children.Add(PrimaryButton("СБРОСИТЬ ПАРОЛЬ", () =>
-        {
-            if (string.IsNullOrWhiteSpace(email?.Text) || !email.Text.Contains('@') || !email.Text.Contains('.'))
-            {
-                SetMessage("Введите корректный адрес электронной почты.", true);
-                return;
-            }
-            if (string.IsNullOrWhiteSpace(recoveryCode?.Text))
-            {
-                SetMessage("Введите код подтверждения из письма.", true);
-                return;
-            }
-            if (string.IsNullOrEmpty(password?.Password) || password.Password.Length < 8)
-            {
-                SetMessage("Новый пароль должен содержать не менее 8 символов.", true);
-                return;
-            }
-            if (password.Password != confirmPassword?.Password)
-            {
-                SetMessage("Пароли не совпадают.", true);
-                return;
-            }
-            SetMessage("Форма заполнена. Проверка кода и смена пароля станут доступны после подключения сервера и почтового сервиса.", false);
-        }));
-        form.Children.Add(PrimaryButton("ОТПРАВИТЬ КОД ПОВТОРНО", () =>
+        form.Children.Add(PrimaryButton("ОТПРАВИТЬ КОД", () =>
         {
             if (string.IsNullOrWhiteSpace(email?.Text) || !email.Text.Contains('@') || !email.Text.Contains('.'))
                 SetMessage("Сначала введите корректный адрес электронной почты.", true);
@@ -331,9 +307,9 @@ public sealed class AuthWindow : Window
         return input;
     }
 
-    private PasswordBox AddPasswordField(Panel form, string label, string placeholder)
+    private PasswordBox AddPasswordField(Panel form, string label, string placeholder, bool showLabel = true)
     {
-        form.Children.Add(Label(label));
+        if (showLabel) form.Children.Add(Label(label));
         var input = new PasswordBox
         {
             Height = 38,
