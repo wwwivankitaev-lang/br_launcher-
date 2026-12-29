@@ -15,7 +15,7 @@ using QRCoder;
 namespace BloodrusherLauncher;
 
 /// <summary>One themed checkout surface for every catalog item and order-history entry.</summary>
-public sealed class OrderCheckoutWindow : Window
+public sealed class OrderCheckoutWindow : UserControl
 {
     private enum Screen { Review, PaymentMethod, Confirmation, Payment, CardForm, Secure, Processing, Result, History, CoinPackages }
 
@@ -49,26 +49,20 @@ public sealed class OrderCheckoutWindow : Window
     public OrderCheckoutWindow(
         LauncherPageContext context,
         IDemoCheckoutService checkout,
-        Window owner,
         string? productId = null,
         string? orderId = null,
         bool showCoinPackages = false)
     {
         this.context = context ?? throw new ArgumentNullException(nameof(context));
         this.checkout = checkout ?? throw new ArgumentNullException(nameof(checkout));
-        Owner = owner ?? throw new ArgumentNullException(nameof(owner));
-        WindowStyle = WindowStyle.None;
-        ResizeMode = ResizeMode.CanResize;
-        ShowInTaskbar = false;
         Background = context.Brush("#FF100B12");
         Width = 760;
         Height = 650;
         MinWidth = 620;
         MinHeight = 500;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Title = "Bloodrusher · заказ";
         expiryTimer.Tick += async (_, _) => await CheckExpiryAsync();
-        Closed += (_, _) => { expiryTimer.Stop(); ClearSensitiveData(); };
+        Unloaded += (_, _) => { expiryTimer.Stop(); ClearSensitiveData(); };
 
         var root = new Border
         {
@@ -117,6 +111,8 @@ public sealed class OrderCheckoutWindow : Window
         else screen = showCoinPackages ? Screen.CoinPackages : Screen.History;
         Render();
     }
+
+    public event Action? CloseRequested;
 
     private Brush accent => context.AccentBrush();
     private Brush line => context.LineBrush();
@@ -187,7 +183,7 @@ public sealed class OrderCheckoutWindow : Window
         }
         var actions = Row();
         actions.Children.Add(Button("Вернуться в магазин", CloseCurrentAsync));
-        actions.Children.Add(Button("Продолжить", CreateOrder, true));
+        actions.Children.Add(Button("Купить · СБП", CreateOrder, true));
         body.Children.Add(actions);
     }
 
@@ -677,7 +673,7 @@ public sealed class OrderCheckoutWindow : Window
         var result = await checkout.RetryAsync(order.Id, order.PaymentMethodId);
         busy = false;
         if (result.Value is not null) order = result.Value;
-        if (result.Succeeded) { screen = order?.PaymentMethodId == "card" ? Screen.CardForm : Screen.Payment; Render(); }
+        if (result.Succeeded) { selectedMethodId = "sbp"; screen = Screen.Payment; Render(); }
         else { screen = Screen.Result; Render(); AddError(result.Message); }
     }
 
@@ -759,12 +755,12 @@ public sealed class OrderCheckoutWindow : Window
         product = checkout.FindProduct(order.ProductId);
         selectedMethodId = order.PaymentMethodId;
         screen = order.Status == DemoOrderStatus.Pending
-            ? order.PaymentMethodId == "card" ? Screen.CardForm : Screen.Payment
-            : order.Status == DemoOrderStatus.Created ? Screen.PaymentMethod : Screen.Result;
+            ? Screen.Payment
+            : order.Status == DemoOrderStatus.Created ? Screen.Review : Screen.Result;
         Render();
     }
 
-    private void CreateOrder()
+    private async void CreateOrder()
     {
         if (busy || product is null) return;
         busy = true;
@@ -776,8 +772,8 @@ public sealed class OrderCheckoutWindow : Window
             return;
         }
         order = result.Value;
-        screen = Screen.PaymentMethod;
-        Render();
+        selectedMethodId = "sbp";
+        await BeginPaymentAsync();
     }
 
     private async Task CheckExpiryAsync()
@@ -808,7 +804,7 @@ public sealed class OrderCheckoutWindow : Window
         if (order is not null && order.Status is DemoOrderStatus.Created or DemoOrderStatus.Pending)
             await checkout.CancelAsync(order.Id);
         ClearSensitiveData();
-        Close();
+        CloseRequested?.Invoke();
     }
 
     private void RenderMissingProduct()
