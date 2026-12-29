@@ -64,6 +64,15 @@ public partial class App : Application
             if (!settingsLoad.Succeeded)
                 logger.LogWarning("Launcher settings load failed: {Message}", settingsLoad.Message);
 
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            var authWindow = new AuthWindow(settingsService.Current.Theme);
+            var authenticated = authWindow.ShowDialog() == true;
+            if (!authenticated)
+            {
+                Shutdown(0);
+                return;
+            }
+
             var mainWindow = host.Services.GetRequiredService<MainWindow>();
             MainWindow = mainWindow;
 
@@ -78,6 +87,7 @@ public partial class App : Application
                 Environment.Version);
 
             mainWindow.Show();
+            ShutdownMode = ShutdownMode.OnMainWindowClose;
         }
         catch (Exception exception)
         {
