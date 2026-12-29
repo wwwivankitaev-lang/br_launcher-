@@ -44,8 +44,6 @@ public sealed class AuthWindow : Window
         Height = 820;
         MinWidth = 780;
         MinHeight = 820;
-        MaxWidth = 780;
-        MaxHeight = 820;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         WindowStyle = WindowStyle.None;
