@@ -43,6 +43,8 @@ internal sealed class CraftingCaptchaWindow : Window
     private readonly Canvas cursorLayer = new() { IsHitTestVisible = false };
     private readonly Grid cursorItemVisual = new() { Width = 48, Height = 48, Visibility = Visibility.Collapsed };
     private bool rightDragDistributing;
+    private bool rightDragHadCursor;
+    private (bool IsCrafting, int Index)? rightDragStart;
     private readonly HashSet<int> rightDragCraftingSlots = new();
 
     public CraftingCaptchaWindow(string theme)
@@ -124,11 +126,14 @@ internal sealed class CraftingCaptchaWindow : Window
         {
             var slot = CreateSlot(56);
             craftingSlots[i] = slot;
-            slot.Tag = i;
+            slot.Tag = $"craft:{i}";
             var index = i;
             slot.Click += (_, e) => OnCraftingSlotClick(index, e);
-            slot.MouseEnter += (_, _) => { if (rightDragDistributing && Mouse.RightButton == MouseButtonState.Pressed) rightDragCraftingSlots.Add(index); };
-            slot.PreviewMouseRightButtonUp += (_, e) => { e.Handled = true; if (!rightDragDistributing) { inventory.RightClickCraftingSlot(index); RefreshAll(); } };
+            slot.MouseEnter += (_, _) =>
+            {
+                if (rightDragDistributing && rightDragHadCursor && Mouse.RightButton == MouseButtonState.Pressed)
+                    rightDragCraftingSlots.Add(index);
+            };
             craftGrid.Children.Add(slot);
         }
         craftArea.Children.Add(craftGrid);
@@ -163,8 +168,8 @@ internal sealed class CraftingCaptchaWindow : Window
             var slot = CreateSlot();
             playerSlots[i] = slot;
             var index = i;
+            slot.Tag = $"player:{i}";
             slot.Click += (_, _) => OnPlayerSlotClick(index);
-            slot.PreviewMouseRightButtonUp += (_, e) => { e.Handled = true; inventory.RightClickPlayerSlot(index); RefreshAll(); };
             mainInventory.Children.Add(slot);
         }
         inventoryStack.Children.Add(mainInventory);
@@ -175,8 +180,8 @@ internal sealed class CraftingCaptchaWindow : Window
             var slot = CreateSlot();
             playerSlots[i] = slot;
             var index = i;
+            slot.Tag = $"player:{i}";
             slot.Click += (_, _) => OnPlayerSlotClick(index);
-            slot.PreviewMouseRightButtonUp += (_, e) => { e.Handled = true; inventory.RightClickPlayerSlot(index); RefreshAll(); };
             hotbar.Children.Add(slot);
         }
         inventoryStack.Children.Add(hotbar);
@@ -220,20 +225,42 @@ internal sealed class CraftingCaptchaWindow : Window
         MouseMove += (_, e) => UpdateCursorVisual(e.GetPosition(root));
         PreviewMouseRightButtonDown += (_, e) =>
         {
-            if (inventory.Cursor is null) return;
             rightDragDistributing = true;
+            rightDragHadCursor = inventory.Cursor is not null;
+            rightDragStart = null;
             rightDragCraftingSlots.Clear();
-            var source = e.OriginalSource as DependencyObject;
-            var slot = FindAncestor<Button>(source);
-            if (slot?.Tag is int slotIndex && slotIndex >= 0 && slotIndex < InventoryState.CraftingSlotCount)
-                rightDragCraftingSlots.Add(slotIndex);
+
+            var slot = FindAncestor<Button>(e.OriginalSource as DependencyObject);
+            if (slot?.Tag is string tag)
+            {
+                var parts = tag.Split(':');
+                if (parts.Length == 2 && int.TryParse(parts[1], out var index))
+                {
+                    var isCrafting = parts[0] == "craft";
+                    rightDragStart = (isCrafting, index);
+                    if (isCrafting && rightDragHadCursor)
+                        rightDragCraftingSlots.Add(index);
+                }
+            }
         };
-        PreviewMouseRightButtonUp += (_, _) =>
+        PreviewMouseRightButtonUp += (_, e) =>
         {
             if (!rightDragDistributing) return;
+            e.Handled = true;
             rightDragDistributing = false;
-            if (rightDragCraftingSlots.Count > 0)
+
+            if (rightDragHadCursor && rightDragCraftingSlots.Count > 1)
+            {
                 inventory.DistributeCursorAcrossCraftingSlots(rightDragCraftingSlots, onePerSlot: true);
+            }
+            else if (rightDragStart is { } start)
+            {
+                if (start.IsCrafting) inventory.RightClickCraftingSlot(start.Index);
+                else inventory.RightClickPlayerSlot(start.Index);
+            }
+
+            rightDragHadCursor = false;
+            rightDragStart = null;
             rightDragCraftingSlots.Clear();
             RefreshAll();
         };
@@ -402,23 +429,53 @@ internal sealed class CraftingCaptchaWindow : Window
             }
         }
         slot.Content = grid;
+        slot.ToolTip = stack is null ? null : $"{stack.ItemId} × {stack.Count}";
     }
 
     // Inventory icons are rendered as pre-baked 2D sprites. No runtime 3D geometry,
     // perspective or synthetic side-face shading is applied.
     private static FrameworkElement CreateItemVisual(string itemId, double size)
     {
-        var sprite = new Image
+        try
         {
-            Source = LoadItemTexture(itemId),
-            Width = size,
-            Height = size,
-            Stretch = Stretch.Uniform,
-            SnapsToDevicePixels = true,
-            UseLayoutRounding = true
-        };
-        RenderOptions.SetBitmapScalingMode(sprite, BitmapScalingMode.NearestNeighbor);
-        return sprite;
+            var sprite = new Image
+            {
+                Source = LoadItemTexture(itemId),
+                Width = size,
+                Height = size,
+                Stretch = Stretch.Uniform,
+                SnapsToDevicePixels = true,
+                UseLayoutRounding = true,
+                ToolTip = itemId
+            };
+            RenderOptions.SetBitmapScalingMode(sprite, BitmapScalingMode.NearestNeighbor);
+            return sprite;
+        }
+        catch (IOException)
+        {
+            // A missing optional icon must never crash the CAPTCHA window.
+            var fallback = new Border
+            {
+                Width = size,
+                Height = size,
+                Background = Brush("#FF6A5945"),
+                BorderBrush = Brush("#FFB99A69"),
+                BorderThickness = new Thickness(1),
+                Child = new TextBlock
+                {
+                    Text = itemId.Split(':').Last().Replace('_', ' ').ToUpperInvariant(),
+                    Foreground = Brushes.White,
+                    FontSize = Math.Max(7, size / 7),
+                    FontWeight = FontWeights.Bold,
+                    TextWrapping = TextWrapping.Wrap,
+                    TextAlignment = TextAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    HorizontalAlignment = HorizontalAlignment.Center
+                },
+                ToolTip = itemId
+            };
+            return fallback;
+        }
     }
 
     private static BitmapImage LoadItemTexture(string itemId)
