@@ -60,7 +60,6 @@ public sealed class OrderCheckoutWindow : UserControl
         Height = 650;
         MinWidth = 620;
         MinHeight = 500;
-        Title = "Bloodrusher · заказ";
         expiryTimer.Tick += async (_, _) => await CheckExpiryAsync();
         Unloaded += (_, _) => { expiryTimer.Stop(); ClearSensitiveData(); };
 
