@@ -8,7 +8,6 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
-using System.Security.Cryptography;
 using Bloodrusher.Application.Commerce;
 using QRCoder;
 
@@ -17,7 +16,7 @@ namespace BloodrusherLauncher;
 /// <summary>One themed checkout surface for every catalog item and order-history entry.</summary>
 public sealed class OrderCheckoutWindow : UserControl
 {
-    private enum Screen { Review, PaymentMethod, Confirmation, Payment, CardForm, Secure, Processing, Result, History, CoinPackages }
+    private enum Screen { Review, Payment, Processing, Result, History, CoinPackages }
 
     private readonly LauncherPageContext context;
     private readonly IDemoCheckoutService checkout;
@@ -31,20 +30,6 @@ public sealed class OrderCheckoutWindow : UserControl
     private string searchText = "";
     private bool busy;
     private TextBlock? countdownLabel;
-    private TextBox? cardNumberInput;
-    private TextBox? cardNameInput;
-    private TextBox? cardExpiryInput;
-    private PasswordBox? cardCvvInput;
-    private TextBox? cardCvvVisibleInput;
-    private TextBox? secureCodeInput;
-    private TextBlock? cardPreviewName;
-    private TextBlock? cardPreviewNumber;
-    private TextBlock? cardErrors;
-    private TextBlock? secureErrors;
-    private string secureCode = "";
-    private int secureFailures;
-    private bool isShowingCvv;
-    private DateTimeOffset secureExpiresAt;
 
     public OrderCheckoutWindow(
         LauncherPageContext context,
@@ -61,7 +46,7 @@ public sealed class OrderCheckoutWindow : UserControl
         MinWidth = 620;
         MinHeight = 500;
         expiryTimer.Tick += async (_, _) => await CheckExpiryAsync();
-        Unloaded += (_, _) => { expiryTimer.Stop(); ClearSensitiveData(); };
+        Unloaded += (_, _) => expiryTimer.Stop();
 
         var root = new Border
         {
@@ -134,11 +119,7 @@ public sealed class OrderCheckoutWindow : UserControl
         switch (screen)
         {
             case Screen.Review: RenderReview(); break;
-            case Screen.PaymentMethod: RenderMethods(); break;
-            case Screen.Confirmation: RenderConfirmation(); break;
             case Screen.Payment: RenderPayment(); break;
-            case Screen.CardForm: RenderCardForm(); break;
-            case Screen.Secure: RenderSecure(); break;
             case Screen.Processing: RenderProcessing(); break;
             case Screen.Result: RenderResult(); break;
             case Screen.CoinPackages: RenderCoinPackages(); break;
@@ -212,68 +193,6 @@ public sealed class OrderCheckoutWindow : UserControl
         return Card(panel, new Thickness(8));
     }
 
-    private void RenderMethods()
-    {
-        if (order is null || product is null) { RenderMissingProduct(); return; }
-        body.Children.Add(T("Способ оплаты", 22, true));
-        body.Children.Add(T("Выберите способ для демонстрационного сценария.", 11));
-        foreach (var method in checkout.PaymentMethods)
-        {
-            var selected = selectedMethodId == method.Id;
-            var inner = new Grid { Margin = new Thickness(2) };
-            inner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            inner.ColumnDefinitions.Add(new ColumnDefinition());
-            inner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var icon = T(method.Icon, 22, true, selected ? "#FFFF7580" : "#FFB8ADB5");
-            icon.Margin = new Thickness(6, 0, 13, 0);
-            icon.VerticalAlignment = VerticalAlignment.Center;
-            inner.Children.Add(icon);
-            var info = new StackPanel();
-            info.Children.Add(T(method.Name, 14, true));
-            info.Children.Add(T(method.Description, 10));
-            Grid.SetColumn(info, 1);
-            inner.Children.Add(info);
-            var state = T(!method.IsEnabled ? "Выключен" : selected ? "✓ Выбран" : "Выбрать", 10, true);
-            state.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(state, 2);
-            inner.Children.Add(state);
-            var button = Button("", () => { selectedMethodId = method.Id; Render(); });
-            button.Content = inner;
-            button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-            button.BorderBrush = selected ? accent : line;
-            button.BorderThickness = new Thickness(selected ? 2 : 1);
-            button.IsEnabled = method.IsEnabled;
-            button.Margin = new Thickness(0, 6, 0, 0);
-            body.Children.Add(button);
-        }
-        var actions = Row();
-        actions.Children.Add(Button("Назад", () => { screen = Screen.Review; Render(); }));
-        var next = Button("Продолжить", () => { screen = Screen.Confirmation; Render(); }, true);
-        next.IsEnabled = selectedMethodId is not null &&
-            checkout.PaymentMethods.Any(x => x.Id == selectedMethodId && x.IsEnabled);
-        actions.Children.Add(next);
-        body.Children.Add(actions);
-    }
-
-    private void RenderConfirmation()
-    {
-        if (order is null || product is null) { RenderMissingProduct(); return; }
-        var method = checkout.PaymentMethods.FirstOrDefault(x => x.Id == selectedMethodId);
-        body.Children.Add(T("Подтверждение заказа", 22, true));
-        var summary = new StackPanel();
-        summary.Children.Add(T("Номер: " + order.Id, 12, true));
-        summary.Children.Add(T("Товар: " + order.ProductName, 14, true));
-        summary.Children.Add(T("Итого: " + StorePrice.Format(order.AmountMinorUnits, order.CurrencyCode), 18, true, "#FFFFD05A"));
-        summary.Children.Add(T("Способ: " + (method?.Name ?? "не выбран"), 12));
-        summary.Children.Add(T("Статус: создан · demo", 11));
-        body.Children.Add(Card(summary));
-        body.Children.Add(T("Нажатие «Начать демо-оплату» не обращается в банк и не списывает деньги.", 11, true, "#FFFFA8AE"));
-        var actions = Row();
-        actions.Children.Add(Button("Назад", () => { screen = Screen.PaymentMethod; Render(); }));
-        actions.Children.Add(Button("Оплатить · демо", () => _ = BeginPaymentAsync(), true));
-        body.Children.Add(actions);
-    }
-
     private async Task BeginPaymentAsync()
     {
         if (busy || order is null || selectedMethodId is null) return;
@@ -290,7 +209,7 @@ public sealed class OrderCheckoutWindow : UserControl
             return;
         }
         order = result.Value;
-        screen = order.PaymentMethodId == "card" ? Screen.CardForm : Screen.Payment;
+        screen = Screen.Payment;
         Render();
     }
 
@@ -345,228 +264,10 @@ public sealed class OrderCheckoutWindow : UserControl
         return qr;
     }
 
-    private void RenderCardForm()
-    {
-        if (order is null) { RenderMissingProduct(); return; }
-        body.Children.Add(T("Демо-оплата картой", 22, true));
-        body.Children.Add(T("Только вымышленные реквизиты с префиксом 9999 принимаются. Данные не отправляются и не сохраняются.", 11, true, "#FFFFA8AE"));
-        var fields = new StackPanel();
-        fields.Children.Add(T("Номер карты", 10, true));
-        cardNumberInput = Input("9999 0000 0000 0004");
-        cardNumberInput.TextChanged += (_, _) => { FormatCardNumberInput(); UpdateCardPreview(); };
-        fields.Children.Add(cardNumberInput);
-        fields.Children.Add(T("Держатель · латиницей", 10, true));
-        cardNameInput = Input("IVAN TEST");
-        cardNameInput.TextChanged += (_, _) => { FormatCardNameInput(); UpdateCardPreview(); };
-        fields.Children.Add(cardNameInput);
-        var row = new Grid { Margin = new Thickness(0, 4, 0, 0) };
-        row.ColumnDefinitions.Add(new ColumnDefinition());
-        row.ColumnDefinitions.Add(new ColumnDefinition());
-        var expiryStack = new StackPanel { Margin = new Thickness(0, 0, 5, 0) };
-        expiryStack.Children.Add(T("Срок MM/YY", 10, true));
-        cardExpiryInput = Input("12/30");
-        cardExpiryInput.TextChanged += (_, _) => FormatExpiryInput();
-        expiryStack.Children.Add(cardExpiryInput);
-        var cvvStack = new StackPanel { Margin = new Thickness(5, 0, 0, 0) };
-        cvvStack.Children.Add(T("CVV", 10, true));
-        cardCvvInput = new PasswordBox { MaxLength = 4, Padding = new Thickness(9), Margin = new Thickness(0, 3, 0, 5),
-            Background = context.Brush("#FF211820"), Foreground = Brushes.White, BorderBrush = line };
-        cardCvvInput.PasswordChanged += (_, _) => { if (!isShowingCvv) UpdateCardPreview(); };
-        cvvStack.Children.Add(cardCvvInput);
-        var cvvToggle = Button("Показать / скрыть", ToggleCvv);
-        cvvStack.Children.Add(cvvToggle);
-        Grid.SetColumn(cvvStack, 1);
-        row.Children.Add(expiryStack);
-        row.Children.Add(cvvStack);
-        fields.Children.Add(row);
-        cardPreviewNumber = T("••••  ••••  ••••  ••••", 15, true);
-        cardPreviewName = T("CARDHOLDER", 10, true, "#FFD8C9D0");
-        fields.Children.Add(Card(new StackPanel { Children = { T("ПРЕДПРОСМОТР КАРТЫ", 8, true, "#FFFF7580"), cardPreviewNumber, cardPreviewName } }));
-        cardErrors = T("", 10, true, "#FFFF7580");
-        fields.Children.Add(cardErrors);
-        body.Children.Add(Card(fields));
-        var actions = Row();
-        actions.Children.Add(Button("Назад", () => { ClearSensitiveData(); screen = Screen.PaymentMethod; Render(); }));
-        actions.Children.Add(Button("Продолжить · демо", SubmitCard, true));
-        body.Children.Add(actions);
-        countdownLabel = T("", 11, true);
-        body.Children.Add(countdownLabel);
-        UpdateCountdown();
-        expiryTimer.Start();
-    }
-
-    private void RenderSecure()
-    {
-        if (order is null) { RenderMissingProduct(); return; }
-        body.Children.Add(T("Подтверждение 3-D Secure · демо", 22, true));
-        body.Children.Add(T("Код создан локально. SMS, push и банковский сервер не используются.", 11));
-        body.Children.Add(Card(T("Ваш демонстрационный код: " + secureCode, 20, true, "#FFFFD05A")));
-        secureCodeInput = Input("Шестизначный код");
-        secureCodeInput.MaxLength = 6;
-        body.Children.Add(secureCodeInput);
-        secureErrors = T("", 10, true, "#FFFF7580");
-        body.Children.Add(secureErrors);
-        var actions = Row();
-        actions.Children.Add(Button("Отменить", () => ProcessOutcomeAsync(DemoPaymentOutcome.Cancel)));
-        actions.Children.Add(Button("Подтвердить", ConfirmSecure, true));
-        body.Children.Add(actions);
-        body.Children.Add(Button("Симулировать отказ", () => ProcessOutcomeAsync(DemoPaymentOutcome.Fail)));
-        countdownLabel = T("", 11, true);
-        body.Children.Add(countdownLabel);
-        UpdateCountdown();
-        expiryTimer.Start();
-    }
-
     private TextBox Input(string hint)
         => new() { Text = "", ToolTip = hint, Margin = new Thickness(0, 3, 0, 5), Padding = new Thickness(9),
             Background = context.Brush("#FF211820"), Foreground = Brushes.White, BorderBrush = line,
             BorderThickness = new Thickness(1), CaretBrush = Brushes.White };
-
-    private void FormatCardNumberInput()
-    {
-        if (cardNumberInput is null) return;
-        var digits = DemoCardValidator.Digits(cardNumberInput.Text);
-        if (digits.Length > 16) digits = digits[..16];
-        var formatted = string.Join(" ", Enumerable.Range(0, (digits.Length + 3) / 4)
-            .Select(i => digits.Substring(i * 4, Math.Min(4, digits.Length - i * 4))));
-        if (cardNumberInput.Text != formatted)
-        {
-            var caret = formatted.Length;
-            cardNumberInput.Text = formatted;
-            cardNumberInput.CaretIndex = caret;
-        }
-    }
-
-    private void FormatCardNameInput()
-    {
-        if (cardNameInput is null) return;
-        var value = new string(cardNameInput.Text.Where(ch => char.IsAsciiLetter(ch) || ch == ' ')
-            .ToArray()).ToUpperInvariant();
-        value = string.Join(" ", value.Split(' ', StringSplitOptions.RemoveEmptyEntries));
-        if (cardNameInput.Text != value)
-        {
-            var caret = value.Length;
-            cardNameInput.Text = value;
-            cardNameInput.CaretIndex = caret;
-        }
-    }
-
-    private void FormatExpiryInput()
-    {
-        if (cardExpiryInput is null) return;
-        var digits = DemoCardValidator.Digits(cardExpiryInput.Text);
-        if (digits.Length > 4) digits = digits[..4];
-        var value = digits.Length > 2 ? digits[..2] + "/" + digits[2..] : digits;
-        if (cardExpiryInput.Text != value)
-        {
-            cardExpiryInput.Text = value;
-            cardExpiryInput.CaretIndex = value.Length;
-        }
-    }
-
-    private void ToggleCvv()
-    {
-        if (cardCvvInput is null) return;
-        if (cardCvvVisibleInput is null)
-        {
-            cardCvvVisibleInput = Input("");
-            cardCvvVisibleInput.MaxLength = 4;
-        }
-        var value = isShowingCvv ? cardCvvVisibleInput.Text : cardCvvInput.Password;
-        isShowingCvv = !isShowingCvv;
-        if (isShowingCvv)
-        {
-            cardCvvVisibleInput.Text = value;
-            cardCvvVisibleInput.TextChanged += (_, _) => UpdateCardPreview();
-            cardCvvInput.Visibility = Visibility.Collapsed;
-            cardCvvVisibleInput.Visibility = Visibility.Visible;
-            if (cardCvvVisibleInput.Parent is null)
-            {
-                var parent = (Panel)cardCvvInput.Parent;
-                parent.Children.Insert(parent.Children.IndexOf(cardCvvInput), cardCvvVisibleInput);
-            }
-        }
-        else
-        {
-            cardCvvInput.Password = value;
-            cardCvvInput.Visibility = Visibility.Visible;
-            cardCvvVisibleInput.Visibility = Visibility.Collapsed;
-        }
-        UpdateCardPreview();
-    }
-
-    private string CurrentCvv()
-        => isShowingCvv ? cardCvvVisibleInput?.Text ?? "" : cardCvvInput?.Password ?? "";
-
-    private void UpdateCardPreview()
-    {
-        if (cardPreviewNumber is not null)
-        {
-            var digits = DemoCardValidator.Digits(cardNumberInput?.Text);
-            cardPreviewNumber.Text = digits.Length == 0 ? "••••  ••••  ••••  ••••" :
-                string.Join(" ", Enumerable.Range(0, (digits.Length + 3) / 4)
-                    .Select(i => digits.Substring(i * 4, Math.Min(4, digits.Length - i * 4))));
-        }
-        if (cardPreviewName is not null)
-            cardPreviewName.Text = string.IsNullOrWhiteSpace(cardNameInput?.Text) ? "CARDHOLDER" : cardNameInput.Text;
-    }
-
-    private void SubmitCard()
-    {
-        var errors = new System.Collections.Generic.List<string>();
-        var number = cardNumberInput?.Text ?? "";
-        var name = cardNameInput?.Text ?? "";
-        var expiry = cardExpiryInput?.Text ?? "";
-        var cvv = CurrentCvv();
-        if (!DemoCardValidator.IsValidCardNumber(number)) errors.Add("Номер должен быть тестовым: 9999 0000 0000 0004.");
-        if (!DemoCardValidator.IsValidCardholderName(name)) errors.Add("Введите имя и фамилию латиницей.");
-        if (!DemoCardValidator.IsValidExpiry(expiry)) errors.Add("Срок должен быть действующим в формате MM/YY.");
-        if (!DemoCardValidator.IsValidCvv(cvv)) errors.Add("CVV должен содержать 3 или 4 цифры.");
-        if (errors.Count > 0)
-        {
-            if (cardErrors is not null) cardErrors.Text = string.Join(" ", errors);
-            return;
-        }
-        ClearCardFieldsOnly();
-        secureCode = RandomNumberGenerator.GetInt32(100000, 1000000).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        secureFailures = 0;
-        secureExpiresAt = DateTimeOffset.UtcNow.AddSeconds(90);
-        screen = Screen.Secure;
-        Render();
-    }
-
-    private void ConfirmSecure()
-    {
-        if (secureCodeInput is null) return;
-        if (secureCodeInput.Text != secureCode)
-        {
-            secureFailures++;
-            if (secureErrors is not null)
-                secureErrors.Text = secureFailures >= 3 ? "Слишком много попыток. Оплата отклонена." : "Код не подошёл.";
-            if (secureFailures >= 3) _ = ProcessOutcomeAsync(DemoPaymentOutcome.Fail);
-            return;
-        }
-        ClearSensitiveData();
-        _ = ProcessOutcomeAsync(DemoPaymentOutcome.Succeed);
-    }
-
-    private void ClearCardFieldsOnly()
-    {
-        if (cardNumberInput is not null) cardNumberInput.Clear();
-        if (cardNameInput is not null) cardNameInput.Clear();
-        if (cardExpiryInput is not null) cardExpiryInput.Clear();
-        if (cardCvvInput is not null) cardCvvInput.Clear();
-        if (cardCvvVisibleInput is not null) cardCvvVisibleInput.Clear();
-        cardPreviewNumber = null;
-        cardPreviewName = null;
-    }
-
-    private void ClearSensitiveData()
-    {
-        ClearCardFieldsOnly();
-        if (secureCodeInput is not null) secureCodeInput.Clear();
-        secureCode = "";
-    }
 
     private async void CheckStatusAsync()
     {
@@ -618,7 +319,7 @@ public sealed class OrderCheckoutWindow : UserControl
         var result = await checkout.SimulatePaymentAsync(order.Id, order.PaymentAttemptId, outcome);
         busy = false;
         if (result.Value is not null) order = result.Value;
-        ClearSensitiveData();
+
         screen = Screen.Result;
         Render();
         if (!result.Succeeded) AddError(result.Message);
@@ -788,8 +489,8 @@ public sealed class OrderCheckoutWindow : UserControl
 
     private async Task CheckExpiryAsync()
     {
-        if (order is null || screen is not (Screen.Payment or Screen.CardForm or Screen.Secure)) { expiryTimer.Stop(); return; }
-        var remaining = screen == Screen.Secure ? secureExpiresAt - DateTimeOffset.UtcNow : order.ExpiresAt - DateTimeOffset.UtcNow;
+        if (order is null || screen is not Screen.Payment) { expiryTimer.Stop(); return; }
+        var remaining = order.ExpiresAt - DateTimeOffset.UtcNow;
         if (remaining <= TimeSpan.Zero)
         {
             expiryTimer.Stop();
@@ -802,8 +503,8 @@ public sealed class OrderCheckoutWindow : UserControl
     private void UpdateCountdown()
     {
         if (countdownLabel is null || order is null) return;
-        var remaining = screen == Screen.Secure ? secureExpiresAt - DateTimeOffset.UtcNow : order.ExpiresAt - DateTimeOffset.UtcNow;
-        countdownLabel.Text = (screen == Screen.Secure ? "Код действует: " : "Время заказа: ") +
+        var remaining = order.ExpiresAt - DateTimeOffset.UtcNow;
+        countdownLabel.Text = "Время заказа: " +
             Math.Max(0, (int)remaining.TotalMinutes).ToString("00") + ":" +
             Math.Max(0, remaining.Seconds).ToString("00");
     }
@@ -813,7 +514,7 @@ public sealed class OrderCheckoutWindow : UserControl
         expiryTimer.Stop();
         if (order is not null && order.Status is DemoOrderStatus.Created or DemoOrderStatus.Pending)
             await checkout.CancelAsync(order.Id);
-        ClearSensitiveData();
+
         CloseRequested?.Invoke();
     }
 
