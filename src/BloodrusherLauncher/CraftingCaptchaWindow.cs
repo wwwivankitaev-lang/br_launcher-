@@ -404,92 +404,31 @@ internal sealed class CraftingCaptchaWindow : Window
         slot.Content = grid;
     }
 
-    // Minecraft-style GUI item renderer. Block items are rendered as textured
-    // cuboids in a perspective viewport; flat/generated item icons remain pixel-perfect.
-    private static readonly HashSet<string> BlockItemIds = new(StringComparer.Ordinal)
-    {
-        "dirt", "stone", "cobblestone", "oak_planks", "acacia_planks",
-        "oak_log", "acacia_log"
-    };
-
+    // Resource-pack model renderer entry point. Vanilla 1.21.4 client-item definitions
+    // are parsed by MinecraftItemModelResolver; model elements are rendered as textured quads.
     private static FrameworkElement CreateItemVisual(string itemId, double size)
     {
-        var texture = LoadItemTexture(itemId);
-        var name = itemId.Split(':').Last();
-        if (!BlockItemIds.Contains(name))
+        try
         {
-            var sprite = new Image
-            {
-                Source = texture,
-                Width = size,
-                Height = size,
-                Stretch = Stretch.Uniform,
-                SnapsToDevicePixels = true
-            };
-            RenderOptions.SetBitmapScalingMode(sprite, BitmapScalingMode.NearestNeighbor);
-            return sprite;
+            var resolved = MinecraftItemModelResolver.Resolve(itemId);
+            if (resolved is not null)
+                return MinecraftItemModelRenderer.Render(resolved, size);
+        }
+        catch
+        {
+            // Keep the CAPTCHA usable if a resource is absent; the missing-item fallback is below.
         }
 
-        var viewport = new Viewport3D
+        var sprite = new Image
         {
+            Source = LoadItemTexture(itemId),
             Width = size,
             Height = size,
-            ClipToBounds = true,
-            IsHitTestVisible = false
+            Stretch = Stretch.Uniform,
+            SnapsToDevicePixels = true
         };
-        var camera = new PerspectiveCamera
-        {
-            Position = new Point3D(2.6, 2.5, 3.2),
-            LookDirection = new Vector3D(-2.6, -2.5, -3.2),
-            UpDirection = new Vector3D(0, 1, 0),
-            FieldOfView = 35
-        };
-        viewport.Camera = camera;
-
-        var modelGroup = new Model3DGroup();
-        modelGroup.Children.Add(new AmbientLight(Color.FromRgb(115, 115, 115)));
-        modelGroup.Children.Add(new DirectionalLight(Color.FromRgb(255, 255, 255), new Vector3D(-1, -2, -3)));
-        modelGroup.Children.Add(new DirectionalLight(Color.FromRgb(125, 125, 125), new Vector3D(2, 1, 2)));
-
-        // Minecraft GUI block silhouette: three visible faces with perspective.
-        // Each face uses the supplied vanilla block texture, nearest-neighbour sampled.
-        AddTexturedFace(modelGroup, texture,
-            new Point3D(-0.5, 0.5, -0.5), new Point3D(0.5, 0.5, -0.5),
-            new Point3D(0.5, 0.5, 0.5), new Point3D(-0.5, 0.5, 0.5));
-        AddTexturedFace(modelGroup, texture,
-            new Point3D(-0.5, -0.5, 0.5), new Point3D(0.5, -0.5, 0.5),
-            new Point3D(0.5, 0.5, 0.5), new Point3D(-0.5, 0.5, 0.5));
-        AddTexturedFace(modelGroup, texture,
-            new Point3D(0.5, -0.5, -0.5), new Point3D(0.5, -0.5, 0.5),
-            new Point3D(0.5, 0.5, 0.5), new Point3D(0.5, 0.5, -0.5));
-
-        var visual = new ModelVisual3D { Content = modelGroup };
-        viewport.Children.Add(visual);
-        return viewport;
-    }
-
-    private static void AddTexturedFace(Model3DGroup group, BitmapSource texture,
-        Point3D a, Point3D b, Point3D c, Point3D d)
-    {
-        var mesh = new MeshGeometry3D
-        {
-            Positions = new Point3DCollection { a, b, c, d },
-            TextureCoordinates = new PointCollection
-            {
-                new Point(0, 1), new Point(1, 1), new Point(1, 0), new Point(0, 0)
-            },
-            TriangleIndices = new Int32Collection { 0, 1, 2, 0, 2, 3 }
-        };
-        var brush = new ImageBrush(texture)
-        {
-            Stretch = Stretch.Fill,
-            TileMode = TileMode.None,
-            Viewport = new Rect(0, 0, 1, 1),
-            ViewportUnits = BrushMappingMode.RelativeToBoundingBox
-        };
-        RenderOptions.SetBitmapScalingMode(brush, BitmapScalingMode.NearestNeighbor);
-        var material = new DiffuseMaterial(brush);
-        group.Children.Add(new GeometryModel3D(mesh, material) { BackMaterial = material });
+        RenderOptions.SetBitmapScalingMode(sprite, BitmapScalingMode.NearestNeighbor);
+        return sprite;
     }
 
     private static BitmapImage LoadItemTexture(string itemId)
