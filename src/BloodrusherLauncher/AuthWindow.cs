@@ -25,6 +25,7 @@ public sealed class AuthWindow : Window
     private TextBox? email;
     private PasswordBox? password;
     private PasswordBox? confirmPassword;
+    private TextBox? recoveryCode;
 
     public AuthWindow(string theme)
     {
@@ -41,8 +42,7 @@ public sealed class AuthWindow : Window
         Title = "Bloodrusher — Авторизация";
         Width = 900;
         Height = 600;
-        MinWidth = 760;
-        MinHeight = 540;
+        ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.CanResize;
@@ -87,8 +87,14 @@ public sealed class AuthWindow : Window
         root.Children.Add(titleBar);
 
         content.Margin = new Thickness(26, 22, 26, 24);
-        Grid.SetRow(content, 1);
-        root.Children.Add(content);
+        var scroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = content
+        };
+        Grid.SetRow(scroll, 1);
+        root.Children.Add(scroll);
         Content = root;
     }
 
@@ -118,6 +124,7 @@ public sealed class AuthWindow : Window
         password = null;
         email = null;
         confirmPassword = null;
+        recoveryCode = null;
 
         var form = CreateForm("ВХОД В АККАУНТ", "Войдите, чтобы продолжить в Bloodrusher");
         login = AddTextField(form, "Логин", "Введите логин");
@@ -185,28 +192,50 @@ public sealed class AuthWindow : Window
         }));
         form.Children.Add(CenterLine("Уже есть аккаунт? ", "Войти", ShowLogin));
         form.Children.Add(DemoNotice());
-        content.Children.Add(form);
     }
 
     private void ShowRecovery()
     {
         currentPage = "recovery";
         content.Children.Clear();
-        var form = CreateForm("ВОССТАНОВЛЕНИЕ ДОСТУПА", "Укажите почту, привязанную к аккаунту");
+        var form = CreateForm("ВОССТАНОВЛЕНИЕ ПАРОЛЯ", "Восстановите доступ к аккаунту Bloodrusher");
         email = AddTextField(form, "Электронная почта", "name@example.com");
-        form.Children.Add(PrimaryButton("ПРОДОЛЖИТЬ", () =>
+        recoveryCode = AddTextField(form, "Код подтверждения", "Введите код из письма");
+        password = AddPasswordField(form, "Новый пароль");
+        confirmPassword = AddPasswordField(form, "Повторите новый пароль");
+        form.Children.Add(PrimaryButton("СБРОСИТЬ ПАРОЛЬ", () =>
         {
-            if (string.IsNullOrWhiteSpace(email?.Text) ||
-                !email.Text.Contains('@') || !email.Text.Contains('.'))
+            if (string.IsNullOrWhiteSpace(email?.Text) || !email.Text.Contains('@') || !email.Text.Contains('.'))
             {
                 SetMessage("Введите корректный адрес электронной почты.", true);
                 return;
             }
-            SetMessage("Отправка кода станет доступна после подключения почтового сервиса.", true);
+            if (string.IsNullOrWhiteSpace(recoveryCode?.Text))
+            {
+                SetMessage("Введите код подтверждения из письма.", true);
+                return;
+            }
+            if (string.IsNullOrEmpty(password?.Password) || password.Password.Length < 8)
+            {
+                SetMessage("Новый пароль должен содержать не менее 8 символов.", true);
+                return;
+            }
+            if (password.Password != confirmPassword?.Password)
+            {
+                SetMessage("Пароли не совпадают.", true);
+                return;
+            }
+            SetMessage("Форма заполнена. Проверка кода и смена пароля станут доступны после подключения сервера и почтового сервиса.", false);
+        }));
+        form.Children.Add(PrimaryButton("ОТПРАВИТЬ КОД ПОВТОРНО", () =>
+        {
+            if (string.IsNullOrWhiteSpace(email?.Text) || !email.Text.Contains('@') || !email.Text.Contains('.'))
+                SetMessage("Сначала введите корректный адрес электронной почты.", true);
+            else
+                SetMessage("Отправка письма станет доступна после подключения почтового сервиса.", false);
         }));
         form.Children.Add(CenterLine("Вспомнили пароль? ", "Вернуться ко входу", ShowLogin));
         form.Children.Add(DemoNotice());
-        content.Children.Add(form);
     }
 
     private StackPanel CreateForm(string heading, string subtitle)
