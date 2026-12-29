@@ -452,7 +452,7 @@ internal static class Program
         Equal<InventoryStack?>(null, inventory.Cursor, "cursor empty after full placement");
 
         inventory.LeftClickCraftingSlot(0);
-        inventory.SetSlot(1, new InventoryStack("minecraft:oak_planks", 20));
+        inventory.SetSlot(1, new InventoryStack("minecraft:acacia_planks", 20));
         inventory.LeftClickPlayerSlot(1);
         var before = inventory.Cursor!.Count;
         inventory.DistributeCursorAcrossCraftingSlots(new[] { 1, 2, 3 }, onePerSlot: true);
