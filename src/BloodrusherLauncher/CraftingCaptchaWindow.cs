@@ -42,6 +42,8 @@ internal sealed class CraftingCaptchaWindow : Window
     private bool completed;
     private readonly Canvas cursorLayer = new() { IsHitTestVisible = false };
     private readonly Grid cursorItemVisual = new() { Width = 48, Height = 48, Visibility = Visibility.Collapsed };
+    private bool rightDragDistributing;
+    private readonly HashSet<int> rightDragCraftingSlots = new();
 
     public CraftingCaptchaWindow(string theme)
     {
@@ -122,9 +124,11 @@ internal sealed class CraftingCaptchaWindow : Window
         {
             var slot = CreateSlot(56);
             craftingSlots[i] = slot;
+            slot.Tag = i;
             var index = i;
             slot.Click += (_, e) => OnCraftingSlotClick(index, e);
-            slot.PreviewMouseRightButtonUp += (_, e) => { e.Handled = true; inventory.RightClickCraftingSlot(index); RefreshAll(); };
+            slot.MouseEnter += (_, _) => { if (rightDragDistributing && Mouse.RightButton == MouseButtonState.Pressed) rightDragCraftingSlots.Add(index); };
+            slot.PreviewMouseRightButtonUp += (_, e) => { e.Handled = true; if (!rightDragDistributing) { inventory.RightClickCraftingSlot(index); RefreshAll(); } };
             craftGrid.Children.Add(slot);
         }
         craftArea.Children.Add(craftGrid);
@@ -214,6 +218,25 @@ internal sealed class CraftingCaptchaWindow : Window
         Panel.SetZIndex(cursorLayer, 1000);
         root.Children.Add(cursorLayer);
         MouseMove += (_, e) => UpdateCursorVisual(e.GetPosition(root));
+        PreviewMouseRightButtonDown += (_, e) =>
+        {
+            if (inventory.Cursor is null) return;
+            rightDragDistributing = true;
+            rightDragCraftingSlots.Clear();
+            var source = e.OriginalSource as DependencyObject;
+            var slot = FindAncestor<Button>(source);
+            if (slot?.Tag is int slotIndex && slotIndex >= 0 && slotIndex < InventoryState.CraftingSlotCount)
+                rightDragCraftingSlots.Add(slotIndex);
+        };
+        PreviewMouseRightButtonUp += (_, _) =>
+        {
+            if (!rightDragDistributing) return;
+            rightDragDistributing = false;
+            if (rightDragCraftingSlots.Count > 0)
+                inventory.DistributeCursorAcrossCraftingSlots(rightDragCraftingSlots, onePerSlot: true);
+            rightDragCraftingSlots.Clear();
+            RefreshAll();
+        };
         Deactivated += (_, _) => { if (inventory.Cursor is not null) { inventory.ReturnCursorToInventory(); RefreshAll(); } };
 
         Content = root;
@@ -343,6 +366,17 @@ internal sealed class CraftingCaptchaWindow : Window
         Canvas.SetLeft(cursorItemVisual, Math.Max(0, position.X + 10));
         Canvas.SetTop(cursorItemVisual, Math.Max(0, position.Y + 10));
         cursorItemVisual.Visibility = Visibility.Visible;
+    }
+
+
+    private static T? FindAncestor<T>(DependencyObject? current) where T : DependencyObject
+    {
+        while (current is not null)
+        {
+            if (current is T match) return match;
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return null;
     }
 
     private static void SetSlotContent(ContentControl slot, InventoryStack? stack)
