@@ -87,8 +87,8 @@ internal sealed class RedstoneCaptchaWindow : Window
             outer.RowDefinitions.Add(new RowDefinition { Height = i is 0 or 5 ? new GridLength(42) : new GridLength(72) });
             outer.ColumnDefinitions.Add(new ColumnDefinition { Width = i is 0 or 5 ? new GridLength(42) : new GridLength(72) });
         }
-        board.Width = 432;
-        board.Height = 432;
+        board.Width = 288;
+        board.Height = 288;
         for (var i = 0; i < Size; i++)
         {
             board.RowDefinitions.Add(new RowDefinition { Height = new GridLength(72) });
