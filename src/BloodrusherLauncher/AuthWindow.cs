@@ -166,22 +166,29 @@ public sealed class AuthWindow : Window
         content.Children.Clear();
         var form = CreateForm("СОЗДАНИЕ АККАУНТА", "Зарегистрируйте аккаунт Bloodrusher");
         login = AddTextField(form, "Логин", "Придумайте логин");
-        email = AddTextField(form, "Электронная почта", "name@example.com");
+        email = AddTextField(form, "Почта или номер телефона", "name@example.com или +7 900 000-00-00");
+        recoveryCode = AddTextField(form, "Код подтверждения", "Введите код из письма или SMS");
+        form.Children.Add(SecondaryButton("ОТПРАВИТЬ КОД", () =>
+        {
+            var contactType = GetContactType(email?.Text);
+            if (contactType == ContactType.Invalid)
+                SetMessage("Введите корректную почту или номер телефона.", true);
+            else
+                SetMessage(contactType == ContactType.Email
+                    ? "Код будет отправлен на указанную электронную почту после подключения почтового сервиса."
+                    : "Код будет отправлен по SMS после подключения SMS-сервиса.", false);
+        }));
         password = AddPasswordField(form, "Пароль", "Придумайте пароль");
         confirmPassword = AddPasswordField(form, "Повторите пароль", "Повторите пароль");
         form.Children.Add(PrimaryButton("СОЗДАТЬ АККАУНТ", () =>
         {
             if (string.IsNullOrWhiteSpace(login?.Text) ||
-                string.IsNullOrWhiteSpace(email?.Text) ||
+                GetContactType(email?.Text) == ContactType.Invalid ||
+                string.IsNullOrWhiteSpace(recoveryCode?.Text) ||
                 string.IsNullOrEmpty(password?.Password) ||
                 string.IsNullOrEmpty(confirmPassword?.Password))
             {
-                SetMessage("Заполните все поля.", true);
-                return;
-            }
-            if (!email.Text.Contains('@') || !email.Text.Contains('.'))
-            {
-                SetMessage("Проверьте адрес электронной почты.", true);
+                SetMessage("Заполните все поля и подтвердите почту или телефон кодом.", true);
                 return;
             }
             if (password.Password.Length < 8)
@@ -194,7 +201,7 @@ public sealed class AuthWindow : Window
                 SetMessage("Пароли не совпадают.", true);
                 return;
             }
-            SetMessage("Форма проверена. Создание аккаунта станет доступно после подключения сервера.", true);
+            SetMessage("Форма заполнена. Проверка кода и создание аккаунта станут доступны после подключения серверной части.", false);
         }));
         form.Children.Add(CenterLine("Уже есть аккаунт? ", "Войти", ShowLogin));
         form.Children.Add(DemoNotice());
@@ -205,27 +212,29 @@ public sealed class AuthWindow : Window
         currentPage = "recovery";
         content.Children.Clear();
         var form = CreateForm("ВОССТАНОВЛЕНИЕ ПАРОЛЯ", "Восстановите доступ к аккаунту Bloodrusher");
-        email = AddTextField(form, "Электронная почта", "name@example.com");
+        email = AddTextField(form, "Почта или номер телефона", "name@example.com или +7 900 000-00-00");
         recoveryCode = AddTextField(form, "Код подтверждения", "Введите код из письма");
         password = AddPasswordField(form, "Новый пароль", "Введите новый пароль");
         confirmPassword = AddPasswordField(form, "Повторите новый пароль", "Повторите новый пароль");
         form.Children.Add(SecondaryButton("ОТПРАВИТЬ КОД", () =>
         {
             if (string.IsNullOrWhiteSpace(email?.Text) || !email.Text.Contains('@') || !email.Text.Contains('.'))
-                SetMessage("Сначала введите корректный адрес электронной почты.", true);
+                SetMessage("Введите корректную почту или номер телефона.", true);
             else
-                SetMessage("Отправка письма станет доступна после подключения почтового сервиса.", false);
+                SetMessage(GetContactType(email?.Text) == ContactType.Email
+                    ? "Код будет отправлен на почту после подключения почтового сервиса."
+                    : "Код будет отправлен по SMS после подключения SMS-сервиса.", false);
         }));
         form.Children.Add(PrimaryButton("ИЗМЕНИТЬ ПАРОЛЬ", () =>
         {
-            if (string.IsNullOrWhiteSpace(email?.Text) || !email.Text.Contains('@') || !email.Text.Contains('.'))
+            if (GetContactType(email?.Text) == ContactType.Invalid)
             {
-                SetMessage("Введите корректный адрес электронной почты.", true);
+                SetMessage("Введите корректную почту или номер телефона.", true);
                 return;
             }
             if (string.IsNullOrWhiteSpace(recoveryCode?.Text))
             {
-                SetMessage("Введите код подтверждения из письма.", true);
+                SetMessage("Введите код подтверждения из письма или SMS.", true);
                 return;
             }
             if (string.IsNullOrEmpty(password?.Password) || password.Password.Length < 8)
@@ -242,6 +251,30 @@ public sealed class AuthWindow : Window
         }));
         form.Children.Add(CenterLine("Вспомнили пароль? ", "Вернуться ко входу", ShowLogin));
         form.Children.Add(DemoNotice());
+    }
+
+    private enum ContactType { Invalid, Email, Phone }
+
+    private static ContactType GetContactType(string? value)
+    {
+        var input = (value ?? string.Empty).Trim();
+        if (input.Length == 0) return ContactType.Invalid;
+
+        if (input.Contains('@'))
+        {
+            var at = input.IndexOf('@');
+            return at > 0 && at == input.LastIndexOf('@') &&
+                   input[(at + 1)..].Contains('.') &&
+                   !input.Any(char.IsWhiteSpace)
+                ? ContactType.Email
+                : ContactType.Invalid;
+        }
+
+        var digits = new string(input.Where(char.IsDigit).ToArray());
+        var allowed = input.All(ch => char.IsDigit(ch) || ch is '+' or '-' or '(' or ')' or ' ');
+        return allowed && digits.Length >= 10 && digits.Length <= 15
+            ? ContactType.Phone
+            : ContactType.Invalid;
     }
 
     private StackPanel CreateForm(string heading, string subtitle)
