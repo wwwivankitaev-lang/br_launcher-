@@ -13,6 +13,33 @@ public sealed class InventoryState
     public IReadOnlyList<InventoryStack?> CraftingSlots => crafting;
     public InventoryStack? Cursor { get; private set; }
 
+    public bool CanInsert(InventoryStack stack)
+    {
+        var capacity = 0;
+        foreach (var current in slots)
+        {
+            if (current is null) capacity += stack.MaxStackSize;
+            else if (current.ItemId == stack.ItemId) capacity += current.MaxStackSize - current.Count;
+            if (capacity >= stack.Count) return true;
+        }
+        return false;
+    }
+
+    public bool CanAddToCursor(InventoryStack stack)
+    {
+        if (Cursor is null) return true;
+        return Cursor.ItemId == stack.ItemId && Cursor.Count + stack.Count <= Cursor.MaxStackSize;
+    }
+
+    public bool TryAddToCursor(InventoryStack stack)
+    {
+        if (!CanAddToCursor(stack)) return false;
+        Cursor = Cursor is null ? stack : Cursor.WithCount(Cursor.Count + stack.Count);
+        return true;
+    }
+
+    public void SetCursor(InventoryStack? stack) => Cursor = stack;
+
     public InventoryStack? GetSlot(int index) => slots[ValidatePlayerSlot(index)];
     public InventoryStack? GetCraftingSlot(int index) => crafting[ValidateCraftingSlot(index)];
 
@@ -114,10 +141,11 @@ public sealed class InventoryState
         }
     }
 
-    public void TakeCraftingResult(InventoryStack result)
+    public bool TryTakeCraftingResult(InventoryStack result, bool toCursor)
     {
-        var inserted = Insert(result);
-        if (inserted is not null) throw new InvalidOperationException("Not enough inventory space for the crafting result.");
+        if (toCursor) return TryAddToCursor(result);
+        if (!CanInsert(result)) return false;
+        return Insert(result) is null;
     }
 
     private InventoryStack? InsertIntoCrafting(InventoryStack stack)
