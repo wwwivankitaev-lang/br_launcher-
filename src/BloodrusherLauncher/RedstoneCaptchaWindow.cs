@@ -314,7 +314,7 @@ internal sealed class RedstoneCaptchaWindow : Window
         for (var col = 0; col < Size; col++)
             DrawTile(row, col, active.Contains(row * Size + col));
 
-        if (active.Contains(puzzle.Finish))
+        if (active.Contains(puzzle.Finish) && tiles[puzzle.Finish / Size, puzzle.Finish % Size].Ports.Contains(puzzle.FinishSide))
         {
             completed = true;
             status.Text = "СИГНАЛ ДОШЁЛ ДО TNT! Проверка пройдена.";
