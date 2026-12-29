@@ -77,10 +77,13 @@ internal sealed class CraftingCaptchaWindow : Window
     {
         this.theme = theme ?? string.Empty;
         Title = "Bloodrusher — Minecraft Crafting CAPTCHA";
-        Width = 900;
-        Height = 760;
-        MinWidth = 900;
-        MinHeight = 760;
+        // Preserve the designed layout ratio while scaling it into the launcher.
+        Width = 702;
+        Height = 592;
+        MinWidth = 560;
+        MinHeight = 474;
+        MaxWidth = 702;
+        MaxHeight = 592;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ResizeMode = ResizeMode.NoResize;
         WindowStyle = WindowStyle.None;
@@ -88,7 +91,7 @@ internal sealed class CraftingCaptchaWindow : Window
         Background = new SolidColorBrush(Color.FromRgb(24, 21, 18));
         FontFamily = new FontFamily("Segoe UI");
 
-        var root = new Grid { Margin = new Thickness(22) };
+        var root = new Grid { Width = 900, Height = 760, Margin = new Thickness(22) };
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition());
@@ -292,7 +295,12 @@ internal sealed class CraftingCaptchaWindow : Window
         };
         Deactivated += (_, _) => { if (inventory.Cursor is not null) { inventory.ReturnCursorToInventory(); RefreshAll(); } };
 
-        Content = root;
+        Content = new Viewbox
+        {
+            Stretch = Stretch.Uniform,
+            StretchDirection = StretchDirection.DownOnly,
+            Child = root
+        };
         NewChallenge();
     }
 
