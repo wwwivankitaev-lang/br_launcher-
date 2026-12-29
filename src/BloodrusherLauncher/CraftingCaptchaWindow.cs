@@ -19,16 +19,41 @@ internal sealed class CraftingCaptchaWindow : Window
     private static readonly Color PanelBottom = Color.FromRgb(142, 119, 88);
     private static readonly Color SlotDark = Color.FromRgb(55, 48, 39);
     private static readonly Color SlotLight = Color.FromRgb(116, 101, 80);
-    private static readonly (string Id, string Name)[] Targets =
+    private static readonly (string Id, string Name)[] Targets = BuildTargets();
+
+    private static (string Id, string Name)[] BuildTargets()
     {
-        ("minecraft:torch", "Факел (4 шт.)"),
-        ("minecraft:bread", "Хлеб"),
-        ("minecraft:white_bed", "Белая кровать"),
-        ("minecraft:bucket", "Ведро"),
-        ("minecraft:oak_boat", "Дубовая лодка"),
-        ("minecraft:wooden_pickaxe", "Деревянная кирка"),
-        ("minecraft:wooden_axe", "Деревянный топор")
-    };
+        var targets = new List<(string Id, string Name)>
+        {
+            ("minecraft:chest", "Сундук"),
+            ("minecraft:crafting_table", "Верстак"),
+            ("minecraft:furnace", "Печка"),
+            ("minecraft:stick", "Палки (4 шт.)"),
+            ("minecraft:torch", "Факелы (4 шт.)"),
+            ("minecraft:bucket", "Ведро"),
+            ("minecraft:white_bed", "Белая кровать"),
+            ("minecraft:bread", "Хлеб"),
+            ("minecraft:oak_boat", "Дубовая лодка")
+        };
+
+        var woods = new[] { "oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "bamboo", "crimson", "warped", "pale_oak" };
+        foreach (var wood in woods)
+            targets.Add(($"minecraft:{wood}_planks", $"Доски: {wood}"));
+
+        var tiers = new[] { "wooden", "stone", "iron", "golden", "diamond" };
+        var tools = new[] { "pickaxe", "axe", "shovel", "hoe", "sword" };
+        foreach (var tier in tiers)
+        foreach (var tool in tools)
+            targets.Add(($"minecraft:{tier}_{tool}", $"{tier}: {tool}"));
+
+        var armorTiers = new[] { "leather", "iron", "golden", "diamond" };
+        var armorParts = new[] { "helmet", "chestplate", "leggings", "boots" };
+        foreach (var tier in armorTiers)
+        foreach (var part in armorParts)
+            targets.Add(($"minecraft:{tier}_{part}", $"{tier}: {part}"));
+
+        return targets.ToArray();
+    }
     private InventoryState inventory = new();
     private readonly CraftingEngine engine = new(CaptchaRecipeCatalog.Create());
     private readonly CaptchaChallengeGenerator generator = new();
