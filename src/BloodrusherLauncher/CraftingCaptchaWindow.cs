@@ -19,7 +19,7 @@ internal sealed class CraftingCaptchaWindow : Window
     private static readonly Color PanelBottom = Color.FromRgb(142, 119, 88);
     private static readonly Color SlotDark = Color.FromRgb(55, 48, 39);
     private static readonly Color SlotLight = Color.FromRgb(116, 101, 80);
-    private readonly InventoryState inventory = new();
+    private InventoryState inventory = new();
     private readonly CraftingEngine engine = new(CaptchaRecipeCatalog.Create());
     private readonly CaptchaChallengeGenerator generator = new();
     private readonly Button[] playerSlots = new Button[36];
@@ -105,7 +105,7 @@ internal sealed class CraftingCaptchaWindow : Window
             var slot = CreateSlot();
             playerSlots[i] = slot;
             var index = i;
-            slot.Click += (_, _) => OnPlayerSlotClick(index);
+            slot.Click += (_, _) => OnPlayerSlotClick(index);\n            slot.PreviewMouseRightButtonUp += (_, e) => { e.Handled = true; inventory.RightClickPlayerSlot(index); RefreshAll(); };
             mainInventory.Children.Add(slot);
         }
         inventoryStack.Children.Add(mainInventory);
@@ -139,7 +139,7 @@ internal sealed class CraftingCaptchaWindow : Window
             var slot = CreateSlot(56);
             craftingSlots[i] = slot;
             var index = i;
-            slot.Click += (_, e) => OnCraftingSlotClick(index, e);
+            slot.Click += (_, e) => OnCraftingSlotClick(index, e);\n            slot.PreviewMouseRightButtonUp += (_, e) => { e.Handled = true; inventory.RightClickCraftingSlot(index); RefreshAll(); };
             craftGrid.Children.Add(slot);
         }
         craftArea.Children.Add(craftGrid);
@@ -199,9 +199,7 @@ internal sealed class CraftingCaptchaWindow : Window
     {
         completed = false;
         currentMatch = null;
-        inventory.ReturnCursorToInventory();
-        inventory.ClearCraftingGrid();
-        for (var i = 0; i < InventoryState.PlayerSlotCount; i++) inventory.SetSlot(i, null);
+        inventory = new InventoryState();
         challenge = generator.Create("minecraft:torch", distractorSlots: 8);
         for (var i = 0; i < InventoryState.PlayerSlotCount; i++)
             inventory.SetSlot(i, challenge.InitialInventory[i]);
