@@ -31,5 +31,6 @@
     <Resource Include="Assets\Photos\*.webp" />
     <Resource Include="Assets\Leaves\*.webp" />
     <Resource Include="Assets\RedstoneCaptcha\*.png" />
+    <Resource Include="Assets\Minecraft\Items\*.png" />
   </ItemGroup>
 </Project>
