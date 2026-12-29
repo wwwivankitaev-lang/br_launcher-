@@ -161,7 +161,7 @@
    </Style>
  </Window.Resources>
  <Grid x:Name="WindowSurface" Background="#FF09090D">
-  <Viewbox Stretch="Uniform" StretchDirection="Both" HorizontalAlignment="Center" VerticalAlignment="Center">
+  <Viewbox x:Name="LauncherViewbox" Stretch="Uniform" StretchDirection="Both" HorizontalAlignment="Center" VerticalAlignment="Center">
  <Grid x:Name="Root" Width="1672" Height="941">
   <Grid.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
    <GradientStop Color="#FF09090D"/><GradientStop Color="#FF1B0C12" Offset=".55"/><GradientStop Color="#FF090B11" Offset="1"/>
@@ -294,6 +294,9 @@
   </Grid>
  </Grid>
   </Viewbox>
+  <Grid x:Name="CheckoutOverlay" Visibility="Collapsed" IsHitTestVisible="False" Background="#99000000" Panel.ZIndex="900">
+   <Border Background="#55000000"/>
+  </Grid>
   <StackPanel x:Name="ToastHost"
               HorizontalAlignment="Left"
               VerticalAlignment="Bottom"
