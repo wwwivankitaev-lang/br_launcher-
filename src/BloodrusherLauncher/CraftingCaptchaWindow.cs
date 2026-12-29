@@ -284,30 +284,42 @@ internal sealed class CraftingCaptchaWindow : Window
     private void TakeResult()
     {
         if (completed || currentMatch is null) return;
-        try
+
+        // Minecraft behavior: normal click takes the crafted stack onto the cursor.
+        // Shift-click crafts repeatedly and inserts each result into the player inventory.
+        var shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+        var crafted = false;
+        while (currentMatch is not null)
         {
-            var result = engine.CraftOnce(inventory, currentMatch);
-            var remainder = inventory.Insert(result);
-            if (remainder is not null)
+            var result = new InventoryStack(currentMatch.Recipe.ResultItemId, currentMatch.Recipe.ResultCount);
+            var canReceive = shift ? inventory.CanInsert(result) : inventory.CanAddToCursor(result);
+            if (!canReceive)
             {
-                status.Text = "Недостаточно места в инвентаре.";
-                return;
+                status.Text = shift ? "Недостаточно места в инвентаре." : "Сначала освободи курсор или положи предмет в инвентарь.";
+                break;
             }
-            inventory.ClearCraftingGrid();
+
+            var match = currentMatch;
+            engine.CraftOnce(inventory, match);
+            if (shift)
+                inventory.Insert(result);
+            else
+                inventory.TryAddToCursor(result);
+
+            crafted = true;
             RefreshAll();
-            if (inventory.Slots.Any(s => s?.ItemId == challenge.TargetItemId))
-            {
-                completed = true;
-                status.Text = "✓ ПРЕДМЕТ СОЗДАН. ПРОВЕРКА ПРОЙДЕНА!";
-                status.Foreground = Brush("#FF74E58C");
-                var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(850) };
-                timer.Tick += (_, _) => { timer.Stop(); DialogResult = true; Close(); };
-                timer.Start();
-            }
+            if (!shift) break;
         }
-        catch (InvalidOperationException ex)
+
+        if (crafted && (inventory.Slots.Any(s => s?.ItemId == challenge.TargetItemId) ||
+                        inventory.Cursor?.ItemId == challenge.TargetItemId))
         {
-            status.Text = ex.Message;
+            completed = true;
+            status.Text = "✓ ПРЕДМЕТ СОЗДАН. ПРОВЕРКА ПРОЙДЕНА!";
+            status.Foreground = Brush("#FF74E58C");
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(850) };
+            timer.Tick += (_, _) => { timer.Stop(); DialogResult = true; Close(); };
+            timer.Start();
         }
     }
 
