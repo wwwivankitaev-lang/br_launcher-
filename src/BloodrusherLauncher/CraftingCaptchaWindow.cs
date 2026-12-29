@@ -1,0 +1,385 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+using Bloodrusher.Core.Crafting;
+
+namespace BloodrusherLauncher;
+
+/// <summary>
+/// Minecraft-style crafting CAPTCHA. The local verifier is a UI prototype only;
+/// production challenges must be generated and validated by a server.
+/// </summary>
+internal sealed class CraftingCaptchaWindow : Window
+{
+    private static readonly Color PanelTop = Color.FromRgb(198, 180, 145);
+    private static readonly Color PanelBottom = Color.FromRgb(142, 119, 88);
+    private static readonly Color SlotDark = Color.FromRgb(55, 48, 39);
+    private static readonly Color SlotLight = Color.FromRgb(116, 101, 80);
+    private readonly InventoryState inventory = new();
+    private readonly CraftingEngine engine = new(CaptchaRecipeCatalog.Create());
+    private readonly CaptchaChallengeGenerator generator = new();
+    private readonly Button[] playerSlots = new Button[36];
+    private readonly Button[] craftingSlots = new Button[9];
+    private readonly Border resultSlot = new();
+    private readonly TextBlock status = new();
+    private readonly TextBlock targetTitle = new();
+    private readonly string theme;
+    private CaptchaChallenge challenge = null!;
+    private RecipeMatch? currentMatch;
+    private bool completed;
+
+    public CraftingCaptchaWindow(string theme)
+    {
+        this.theme = theme ?? string.Empty;
+        Title = "Bloodrusher — Minecraft Crafting CAPTCHA";
+        Width = 900;
+        Height = 760;
+        MinWidth = 900;
+        MinHeight = 760;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        ResizeMode = ResizeMode.NoResize;
+        WindowStyle = WindowStyle.None;
+        ShowInTaskbar = false;
+        Background = new SolidColorBrush(Color.FromRgb(24, 21, 18));
+        FontFamily = new FontFamily("Segoe UI");
+
+        var root = new Grid { Margin = new Thickness(22) };
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition());
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        var header = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+        header.ColumnDefinitions.Add(new ColumnDefinition());
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.Children.Add(new TextBlock
+        {
+            Text = "BLOODRUSHER  /  CRAFTING CHALLENGE",
+            Foreground = Brush("#FFFFDFA1"),
+            FontSize = 13,
+            FontWeight = FontWeights.Black,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        var close = PixelButton("✕", () => { DialogResult = false; Close(); }, 38);
+        Grid.SetColumn(close, 1);
+        header.Children.Add(close);
+        root.Children.Add(header);
+
+        var instruction = new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(58, 48, 37)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(133, 111, 77)),
+            BorderThickness = new Thickness(2),
+            Padding = new Thickness(14, 10, 14, 10),
+            Margin = new Thickness(0, 0, 0, 14),
+            Child = new StackPanel
+            {
+                Children =
+                {
+                    new TextBlock { Text = "ЗАДАНИЕ: СОЗДАЙ ПРЕДМЕТ", Foreground = Brush("#FFFFDFA1"), FontSize = 11, FontWeight = FontWeights.Bold },
+                    targetTitle
+                }
+            }
+        };
+        targetTitle.Foreground = Brushes.White;
+        targetTitle.FontSize = 19;
+        targetTitle.FontWeight = FontWeights.Bold;
+        targetTitle.Margin = new Thickness(0, 3, 0, 0);
+        Grid.SetRow(instruction, 1);
+        root.Children.Add(instruction);
+
+        var game = new Grid();
+        game.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        game.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(300) });
+
+        var inventoryPanel = MakePanel();
+        var inventoryStack = new StackPanel();
+        inventoryStack.Children.Add(SectionLabel("ИНВЕНТАРЬ"));
+        var mainInventory = new UniformGrid { Rows = 3, Columns = 9, HorizontalAlignment = HorizontalAlignment.Center };
+        for (var i = 9; i < 36; i++)
+        {
+            var slot = CreateSlot();
+            playerSlots[i] = slot;
+            var index = i;
+            slot.Click += (_, _) => OnPlayerSlotClick(index);
+            mainInventory.Children.Add(slot);
+        }
+        inventoryStack.Children.Add(mainInventory);
+        inventoryStack.Children.Add(new Border { Height = 12, Background = Brushes.Transparent });
+        inventoryStack.Children.Add(SectionLabel("ПАНЕЛЬ БЫСТРОГО ДОСТУПА"));
+        var hotbar = new UniformGrid { Rows = 1, Columns = 9, HorizontalAlignment = HorizontalAlignment.Center };
+        for (var i = 0; i < 9; i++)
+        {
+            var slot = CreateSlot();
+            playerSlots[i] = slot;
+            var index = i;
+            slot.Click += (_, _) => OnPlayerSlotClick(index);
+            hotbar.Children.Add(slot);
+        }
+        inventoryStack.Children.Add(hotbar);
+        inventoryPanel.Child = inventoryStack;
+        Grid.SetColumn(inventoryPanel, 0);
+        game.Children.Add(inventoryPanel);
+
+        var craftPanel = MakePanel();
+        craftPanel.Margin = new Thickness(14, 0, 0, 0);
+        var craftStack = new StackPanel();
+        craftStack.Children.Add(SectionLabel("РАБОЧИЙ СТОЛ"));
+        var craftArea = new Grid { Margin = new Thickness(4, 10, 4, 8) };
+        craftArea.ColumnDefinitions.Add(new ColumnDefinition());
+        craftArea.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        craftArea.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var craftGrid = new UniformGrid { Rows = 3, Columns = 3 };
+        for (var i = 0; i < 9; i++)
+        {
+            var slot = CreateSlot(56);
+            craftingSlots[i] = slot;
+            var index = i;
+            slot.Click += (_, e) => OnCraftingSlotClick(index, e);
+            craftGrid.Children.Add(slot);
+        }
+        craftArea.Children.Add(craftGrid);
+        var arrow = new TextBlock
+        {
+            Text = "➜",
+            FontSize = 30,
+            Foreground = Brush("#FFE7D2AA"),
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(8, 0, 8, 0)
+        };
+        Grid.SetColumn(arrow, 1);
+        craftArea.Children.Add(arrow);
+        resultSlot = CreateSlot(64);
+        resultSlot.Margin = new Thickness(0, 27, 0, 0);
+        resultSlot.MouseLeftButtonUp += (_, _) => TakeResult();
+        Grid.SetColumn(resultSlot, 2);
+        craftArea.Children.Add(resultSlot);
+        craftStack.Children.Add(craftArea);
+        craftStack.Children.Add(new TextBlock
+        {
+            Text = "ЛКМ — взять / положить   •   ПКМ — половина / один предмет\nShift + клик — быстро переместить",
+            Foreground = Brush("#FFD0C0A7"),
+            FontSize = 10,
+            TextAlignment = TextAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 4, 0, 12)
+        });
+        craftPanel.Child = craftStack;
+        Grid.SetColumn(craftPanel, 1);
+        game.Children.Add(craftPanel);
+        Grid.SetRow(game, 2);
+        root.Children.Add(game);
+
+        var footer = new Grid { Margin = new Thickness(0, 14, 0, 0) };
+        footer.ColumnDefinitions.Add(new ColumnDefinition());
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        status.Text = "Собери предмет по рецептам Minecraft.";
+        status.Foreground = Brush("#FFFFDFA1");
+        status.FontSize = 11;
+        status.VerticalAlignment = VerticalAlignment.Center;
+        status.TextWrapping = TextWrapping.Wrap;
+        footer.Children.Add(status);
+        var actions = new StackPanel { Orientation = Orientation.Horizontal };
+        actions.Children.Add(PixelButton("СБРОСИТЬ", NewChallenge, 112));
+        actions.Children.Add(PixelButton("ОТМЕНА", () => { DialogResult = false; Close(); }, 92));
+        Grid.SetColumn(actions, 1);
+        footer.Children.Add(actions);
+        Grid.SetRow(footer, 3);
+        root.Children.Add(footer);
+
+        Content = root;
+        NewChallenge();
+    }
+
+    private void NewChallenge()
+    {
+        completed = false;
+        currentMatch = null;
+        inventory.ReturnCursorToInventory();
+        inventory.ClearCraftingGrid();
+        challenge = generator.Create("minecraft:torch", distractorSlots: 8);
+        for (var i = 0; i < InventoryState.PlayerSlotCount; i++)
+            inventory.SetSlot(i, challenge.InitialInventory[i]);
+        targetTitle.Text = "Скрафти факел (4 шт.)";
+        status.Text = "Найди рецепт и собери факел. Можно использовать промежуточный крафт.";
+        RefreshAll();
+    }
+
+    private void OnPlayerSlotClick(int index)
+    {
+        if (completed) return;
+        if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0)
+            inventory.ShiftClickPlayerSlot(index);
+        else if (Mouse.RightButton == MouseButtonState.Pressed)
+            inventory.RightClickPlayerSlot(index);
+        else
+            inventory.LeftClickPlayerSlot(index);
+        RefreshAll();
+    }
+
+    private void OnCraftingSlotClick(int index, RoutedEventArgs e)
+    {
+        if (completed) return;
+        if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0)
+            inventory.ShiftClickCraftingSlot(index);
+        else if (Mouse.RightButton == MouseButtonState.Pressed)
+            inventory.RightClickCraftingSlot(index);
+        else
+            inventory.LeftClickCraftingSlot(index);
+        RefreshAll();
+    }
+
+    private void TakeResult()
+    {
+        if (completed || currentMatch is null) return;
+        try
+        {
+            var result = engine.CraftOnce(inventory, currentMatch);
+            var remainder = inventory.Insert(result);
+            if (remainder is not null)
+            {
+                status.Text = "Недостаточно места в инвентаре.";
+                return;
+            }
+            inventory.ClearCraftingGrid();
+            RefreshAll();
+            if (inventory.Slots.Any(s => s?.ItemId == challenge.TargetItemId))
+            {
+                completed = true;
+                status.Text = "✓ ПРЕДМЕТ СОЗДАН. ПРОВЕРКА ПРОЙДЕНА!";
+                status.Foreground = Brush("#FF74E58C");
+                var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(850) };
+                timer.Tick += (_, _) => { timer.Stop(); DialogResult = true; Close(); };
+                timer.Start();
+            }
+        }
+        catch (InvalidOperationException ex)
+        {
+            status.Text = ex.Message;
+        }
+    }
+
+    private void RefreshAll()
+    {
+        for (var i = 0; i < playerSlots.Length; i++)
+            SetSlotContent(playerSlots[i], inventory.GetSlot(i));
+        for (var i = 0; i < craftingSlots.Length; i++)
+            SetSlotContent(craftingSlots[i], inventory.GetCraftingSlot(i));
+        currentMatch = engine.FindMatch(inventory.CraftingSlots);
+        resultSlot.Child = null;
+        if (currentMatch is not null)
+            SetSlotContent(resultSlot, new InventoryStack(currentMatch.Recipe.ResultItemId, currentMatch.Recipe.ResultCount));
+        else
+            SetSlotContent(resultSlot, null);
+    }
+
+    private static void SetSlotContent(ContentControl slot, InventoryStack? stack)
+    {
+        var grid = new Grid();
+        if (stack is not null)
+        {
+            var image = new Image
+            {
+                Source = LoadItemTexture(stack.ItemId),
+                Width = 38,
+                Height = 38,
+                Stretch = Stretch.Uniform,
+                SnapsToDevicePixels = true,
+                RenderOptions = { }
+            };
+            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
+            grid.Children.Add(image);
+            if (stack.Count > 1)
+            {
+                var count = new TextBlock
+                {
+                    Text = stack.Count.ToString(),
+                    Foreground = Brushes.White,
+                    FontSize = 12,
+                    FontWeight = FontWeights.Bold,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Bottom,
+                    Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 2, ShadowDepth = 1, Opacity = 1 }
+                };
+                grid.Children.Add(count);
+            }
+        }
+        slot.Content = grid;
+    }
+
+    private static BitmapImage LoadItemTexture(string itemId)
+    {
+        var name = itemId.Split(':').Last();
+        var uri = new Uri($"pack://application:,,,/BloodrusherLauncher;component/Assets/Minecraft/Items/{name}.png", UriKind.Absolute);
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.UriSource = uri;
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.EndInit();
+        image.Freeze();
+        return image;
+    }
+
+    private Border MakePanel() => new()
+    {
+        Background = new LinearGradientBrush(PanelTop, PanelBottom, 90),
+        BorderBrush = new SolidColorBrush(Color.FromRgb(82, 65, 47)),
+        BorderThickness = new Thickness(3),
+        Padding = new Thickness(12),
+        Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 8, ShadowDepth = 3, Opacity = 0.35 }
+    };
+
+    private static TextBlock SectionLabel(string text) => new()
+    {
+        Text = text,
+        Foreground = Brush("#FF3A3025"),
+        FontSize = 11,
+        FontWeight = FontWeights.Black,
+        Margin = new Thickness(2, 0, 0, 8)
+    };
+
+    private static Button CreateSlot(double size = 48)
+    {
+        var button = new Button
+        {
+            Width = size,
+            Height = size,
+            Margin = new Thickness(2),
+            Padding = new Thickness(2),
+            Background = new SolidColorBrush(SlotDark),
+            BorderBrush = new SolidColorBrush(SlotLight),
+            BorderThickness = new Thickness(3),
+            Foreground = Brushes.White,
+            Focusable = false,
+            Cursor = Cursors.Hand
+        };
+        button.Content = new Grid();
+        return button;
+    }
+
+    private Button PixelButton(string label, Action action, double width)
+    {
+        var button = new Button
+        {
+            Content = label,
+            Width = width,
+            Height = 36,
+            Margin = new Thickness(5, 0, 0, 0),
+            Background = Brush("#FF55432F"),
+            BorderBrush = Brush("#FFB99A69"),
+            BorderThickness = new Thickness(2),
+            Foreground = Brushes.White,
+            FontSize = 10,
+            FontWeight = FontWeights.Bold,
+            Cursor = Cursors.Hand
+        };
+        button.Click += (_, _) => action();
+        return button;
+    }
+
+    private static SolidColorBrush Brush(string color) => new((Color)ColorConverter.ConvertFromString(color));
+}
