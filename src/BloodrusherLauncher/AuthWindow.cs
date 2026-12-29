@@ -213,7 +213,7 @@ public sealed class AuthWindow : Window
         content.Children.Clear();
         var form = CreateForm("ВОССТАНОВЛЕНИЕ ПАРОЛЯ", "Восстановите доступ к аккаунту Bloodrusher");
         email = AddTextField(form, "Почта или номер телефона", "name@example.com или +7 900 000-00-00");
-        recoveryCode = AddTextField(form, "Код подтверждения", "Введите код из письма");
+        recoveryCode = AddTextField(form, "Код подтверждения", "Введите код из письма или SMS");
         password = AddPasswordField(form, "Новый пароль", "Введите новый пароль");
         confirmPassword = AddPasswordField(form, "Повторите новый пароль", "Повторите новый пароль");
         form.Children.Add(SecondaryButton("ОТПРАВИТЬ КОД", () =>
