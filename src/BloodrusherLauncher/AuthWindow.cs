@@ -145,7 +145,6 @@ public sealed class AuthWindow : Window
         form.Children.Add(CenterLine("Ещё нет аккаунта? ", "Регистрация", ShowRegistration));
         form.Children.Add(DemoNotice());
         SetMessage(string.Empty, false);
-        content.Children.Add(form);
     }
 
     private void ShowRegistration()
@@ -241,7 +240,6 @@ public sealed class AuthWindow : Window
             Foreground = accent,
             FontSize = 10,
             FontWeight = FontWeights.Bold,
-            CharacterSpacing = 420,
             HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(0, 0, 0, 22)
         });
