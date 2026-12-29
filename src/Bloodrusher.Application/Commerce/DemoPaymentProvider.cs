@@ -3,14 +3,12 @@ namespace Bloodrusher.Application.Commerce;
 public sealed record DemoPaymentConfiguration
 {
     public bool SbpEnabled { get; init; } = true;
-    public bool CardEnabled { get; init; } = true;
 }
 
 /// <summary>Local scenario provider. It does not create bank intents or transmit payment data.</summary>
 public sealed class DemoPaymentProvider : IPaymentProvider, IDemoPaymentScenarioProvider
 {
     private readonly TimeProvider timeProvider;
-    private readonly IReadOnlyDictionary<string, PaymentMethodOption> methods;
     private readonly Dictionary<string, ProviderPaymentResult> attempts = new(StringComparer.Ordinal);
     private readonly object gate = new();
 
@@ -18,17 +16,11 @@ public sealed class DemoPaymentProvider : IPaymentProvider, IDemoPaymentScenario
     {
         this.timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         ArgumentNullException.ThrowIfNull(configuration);
-        // Only SBP is exposed to the launcher UI. Keep the legacy card
-        // scenario internally so existing lifecycle tests can exercise failures.
+        // SBP is the only supported payment method.
         Methods = new[]
         {
             new PaymentMethodOption("sbp", "СБП", "Демонстрационный QR-код без платёжных реквизитов.", "▦", configuration.SbpEnabled)
         };
-        methods = new[]
-        {
-            new PaymentMethodOption("sbp", "СБП", "Демонстрационный QR-код без платёжных реквизитов.", "▦", configuration.SbpEnabled),
-            new PaymentMethodOption("card", "Тестовый сценарий карты", "Внутренний сценарий тестирования, не отображается пользователю.", "▭", configuration.CardEnabled)
-        }.ToDictionary(x => x.Id, StringComparer.Ordinal);
     }
 
     public IReadOnlyList<PaymentMethodOption> Methods { get; }
@@ -37,7 +29,8 @@ public sealed class DemoPaymentProvider : IPaymentProvider, IDemoPaymentScenario
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(order);
-        if (!methods.TryGetValue(paymentMethodId, out var method) || !method.IsEnabled)
+        var method = Methods.FirstOrDefault(x => x.Id == paymentMethodId && x.IsEnabled);
+        if (method is null)
             throw new InvalidOperationException("Этот демонстрационный способ оплаты недоступен.");
         var now = timeProvider.GetUtcNow();
         var id = Guid.NewGuid().ToString("N");
