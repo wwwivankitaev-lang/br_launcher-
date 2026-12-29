@@ -270,11 +270,11 @@ public sealed class OrderCheckoutWindow : UserControl
         body.Children.Add(T("Нажатие «Начать демо-оплату» не обращается в банк и не списывает деньги.", 11, true, "#FFFFA8AE"));
         var actions = Row();
         actions.Children.Add(Button("Назад", () => { screen = Screen.PaymentMethod; Render(); }));
-        actions.Children.Add(Button("Оплатить · демо", BeginPaymentAsync, true));
+        actions.Children.Add(Button("Оплатить · демо", () => _ = BeginPaymentAsync(), true));
         body.Children.Add(actions);
     }
 
-    private async void BeginPaymentAsync()
+    private async Task BeginPaymentAsync()
     {
         if (busy || order is null || selectedMethodId is null) return;
         busy = true;
@@ -764,7 +764,7 @@ public sealed class OrderCheckoutWindow : UserControl
         if (order?.Status == DemoOrderStatus.Created)
         {
             selectedMethodId = "sbp";
-            BeginPaymentAsync();
+            _ = BeginPaymentAsync();
             return;
         }
         CreateOrder();
