@@ -16,10 +16,11 @@ namespace BloodrusherLauncher;
 /// </summary>
 internal sealed class CraftingCaptchaWindow : Window
 {
-    private static readonly Color PanelTop = Color.FromRgb(198, 180, 145);
-    private static readonly Color PanelBottom = Color.FromRgb(142, 119, 88);
-    private static readonly Color SlotDark = Color.FromRgb(55, 48, 39);
-    private static readonly Color SlotLight = Color.FromRgb(116, 101, 80);
+    // Classic Minecraft inventory palette: neutral stone-grey panels and dark slot wells.
+    private static readonly Color PanelTop = Color.FromRgb(198, 198, 198);
+    private static readonly Color PanelBottom = Color.FromRgb(139, 139, 139);
+    private static readonly Color SlotDark = Color.FromRgb(55, 55, 55);
+    private static readonly Color SlotLight = Color.FromRgb(116, 116, 116);
     private static readonly (string Id, string Name)[] Targets = BuildTargets();
 
     private static (string Id, string Name)[] BuildTargets()
@@ -146,7 +147,7 @@ internal sealed class CraftingCaptchaWindow : Window
     public CraftingCaptchaWindow(string theme)
     {
         this.theme = theme ?? string.Empty;
-        Title = "Bloodrusher — Minecraft Crafting CAPTCHA";
+        Title = "Bloodrusher CAPTCHA";
         // Preserve the designed layout ratio while scaling it into the launcher.
         Width = 702;
         Height = 592;
@@ -172,8 +173,8 @@ internal sealed class CraftingCaptchaWindow : Window
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.Children.Add(new TextBlock
         {
-            Text = "BLOODRUSHER  /  ЗАДАНИЕ НА КРАФТ",
-            Foreground = Brush("#FFFFDFA1"),
+            Text = "BLOODRUSHER CAPTCHA",
+            Foreground = Brush("#FFFFFFFF"),
             FontSize = 13,
             FontWeight = FontWeights.Black,
             VerticalAlignment = VerticalAlignment.Center
@@ -185,8 +186,8 @@ internal sealed class CraftingCaptchaWindow : Window
 
         var instruction = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(58, 48, 37)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(133, 111, 77)),
+            Background = Brush("#FF555555"),
+            BorderBrush = Brush("#FF202020"),
             BorderThickness = new Thickness(2),
             Padding = new Thickness(14, 10, 14, 10),
             Margin = new Thickness(0, 0, 0, 14),
@@ -247,7 +248,7 @@ internal sealed class CraftingCaptchaWindow : Window
         {
             Text = "➜",
             FontSize = 34,
-            Foreground = Brush("#FFE7D2AA"),
+            Foreground = Brush("#FFFFFFFF"),
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center
         };
@@ -294,7 +295,7 @@ internal sealed class CraftingCaptchaWindow : Window
         inventoryStack.Children.Add(new TextBlock
         {
             Text = "ЛКМ — взять / положить   •   ПКМ — половина / один предмет   •   Shift + клик — быстро переместить",
-            Foreground = Brush("#FFD0C0A7"),
+            Foreground = Brush("#FFE0E0E0"),
             FontSize = 10,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(2, 10, 2, 0)
@@ -553,8 +554,10 @@ internal sealed class CraftingCaptchaWindow : Window
         try
         {
             var name = itemId.Split(':').Last();
-            if (name is "crimson_stem" or "warped_stem")
-                return CreateIsometricStemVisual(name, size);
+            // These block items use a deliberately flat, front-facing pixel-art
+            // presentation so they match the rest of the inventory sprites.
+            if (name == "chest")
+                return CreateChestIcon(size);
             if (name == "white_bed")
                 return CreateWhiteBedVisual(size);
 
@@ -578,8 +581,8 @@ internal sealed class CraftingCaptchaWindow : Window
             {
                 Width = size,
                 Height = size,
-                Background = Brush("#FF6A5945"),
-                BorderBrush = Brush("#FFB99A69"),
+                Background = Brush("#FF555555"),
+                BorderBrush = Brush("#FFE5E5E5"),
                 BorderThickness = new Thickness(1),
                 Child = new TextBlock
                 {
@@ -598,75 +601,62 @@ internal sealed class CraftingCaptchaWindow : Window
         }
     }
 
-    private static FrameworkElement CreateIsometricStemVisual(string name, double size)
+    private static FrameworkElement CreateChestIcon(double size)
     {
-        var side = LoadBitmap($"Assets/Minecraft/Items/{name}.png");
-        var top = LoadBitmap($"Assets/Minecraft/Items/{name}_top.png");
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
         {
-            DrawTexturedPolygon(dc, side, new Rect(3, 8, 13, 16),
-                new Point(3, 8), new Point(16, 15), new Point(16, 29), new Point(3, 22));
-            DrawTexturedPolygon(dc, side, new Rect(16, 8, 13, 16),
-                new Point(16, 15), new Point(29, 8), new Point(29, 22), new Point(16, 29));
-            DrawTexturedPolygon(dc, top, new Rect(3, 2, 26, 14),
-                new Point(3, 8), new Point(16, 2), new Point(29, 8), new Point(16, 15));
+            // Compact, front-facing chest icon. The source chest PNG is a UV atlas,
+            // not an inventory sprite, so it must not be stretched into the slot.
+            Pixel(dc, "#FF292929", 4, 7, 24, 20);
+            Pixel(dc, "#FF8A5A2B", 5, 8, 22, 7);
+            Pixel(dc, "#FF6F431F", 5, 15, 22, 11);
+            Pixel(dc, "#FFB77A3D", 7, 9, 18, 4);
+            Pixel(dc, "#FF9B642F", 7, 16, 18, 7);
+            Pixel(dc, "#FF3D2818", 5, 13, 22, 2);
+            Pixel(dc, "#FF4B321C", 7, 18, 18, 1);
+            Pixel(dc, "#FFE1B65C", 14, 13, 4, 7);
+            Pixel(dc, "#FF6A471F", 15, 14, 2, 4);
+            Pixel(dc, "#FF3A2414", 6, 26, 4, 2);
+            Pixel(dc, "#FF3A2414", 22, 26, 4, 2);
         }
+        return CreatePixelImage(visual, size);
+    }
 
+    private static FrameworkElement CreateWhiteBedVisual(double size)
+    {
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            // Flat side-view item icon, matching the 2D inventory treatment.
+            Pixel(dc, "#FF292929", 3, 9, 26, 17);
+            Pixel(dc, "#FF7A4A24", 4, 19, 24, 6);
+            Pixel(dc, "#FF9B642F", 5, 18, 22, 5);
+            Pixel(dc, "#FFEEEEEE", 4, 10, 24, 8);
+            Pixel(dc, "#FFFFFFFF", 6, 9, 19, 7);
+            Pixel(dc, "#FFD6D6D6", 6, 15, 20, 3);
+            Pixel(dc, "#FFB8B8B8", 7, 10, 7, 3);
+            Pixel(dc, "#FF7A4A24", 4, 24, 4, 4);
+            Pixel(dc, "#FF7A4A24", 24, 24, 4, 4);
+            Pixel(dc, "#FF292929", 4, 27, 4, 1);
+            Pixel(dc, "#FF292929", 24, 27, 4, 1);
+        }
+        return CreatePixelImage(visual, size);
+    }
+
+    private static void Pixel(DrawingContext dc, string color, int x, int y, int width, int height)
+    {
+        dc.DrawRectangle(Brush(color), null, new Rect(x, y, width, height));
+    }
+
+    private static FrameworkElement CreatePixelImage(DrawingVisual visual, double size)
+    {
         var bitmap = new RenderTargetBitmap(32, 32, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(visual);
         bitmap.Freeze();
         var image = new Image { Source = bitmap, Width = size, Height = size, Stretch = Stretch.Uniform };
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
         return image;
-    }
-
-    private static FrameworkElement CreateWhiteBedVisual(double size)
-    {
-        var wool = LoadBitmap("Assets/Minecraft/Items/white_wool.png");
-        var wood = LoadBitmap("Assets/Minecraft/Items/oak_planks.png");
-        var visual = new DrawingVisual();
-        using (var dc = visual.RenderOpen())
-        {
-            // Small isometric inventory icon: wooden frame and legs, white mattress,
-            // pillow and raised headboard. The bed entity UV atlas is deliberately
-            // not used as if it were a flat inventory icon.
-            DrawTexturedPolygon(dc, wood, new Rect(8, 13, 18, 12),
-                new Point(8, 13), new Point(21, 7), new Point(27, 10), new Point(14, 17));
-            DrawTexturedPolygon(dc, wood, new Rect(14, 17, 13, 8),
-                new Point(14, 17), new Point(27, 10), new Point(27, 14), new Point(14, 22));
-            DrawTexturedPolygon(dc, wool, new Rect(7, 7, 21, 12),
-                new Point(7, 12), new Point(20, 6), new Point(29, 10), new Point(16, 17));
-            DrawTexturedPolygon(dc, wool, new Rect(16, 10, 13, 9),
-                new Point(16, 17), new Point(29, 10), new Point(29, 13), new Point(16, 20));
-            DrawTexturedPolygon(dc, wool, new Rect(7, 7, 9, 7),
-                new Point(7, 12), new Point(12, 9), new Point(16, 11), new Point(11, 14));
-            DrawTexturedPolygon(dc, wood, new Rect(7, 12, 4, 9),
-                new Point(7, 12), new Point(11, 14), new Point(11, 23), new Point(7, 20));
-            DrawTexturedPolygon(dc, wood, new Rect(25, 13, 4, 9),
-                new Point(25, 13), new Point(29, 11), new Point(29, 20), new Point(25, 22));
-        }
-
-        var bitmap = new RenderTargetBitmap(36, 30, 96, 96, PixelFormats.Pbgra32);
-        bitmap.Render(visual);
-        bitmap.Freeze();
-        var image = new Image { Source = bitmap, Width = size, Height = size, Stretch = Stretch.Uniform };
-        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
-        return image;
-    }
-
-    private static void DrawTexturedPolygon(DrawingContext dc, BitmapSource texture, Rect textureBounds, params Point[] points)
-    {
-        var geometry = new StreamGeometry();
-        using (var context = geometry.Open())
-        {
-            context.BeginFigure(points[0], true, true);
-            context.PolyLineTo(points.Skip(1).ToArray(), true, false);
-        }
-        geometry.Freeze();
-        dc.PushClip(geometry);
-        dc.DrawRectangle(new ImageBrush(texture) { Stretch = Stretch.Fill }, null, textureBounds);
-        dc.Pop();
     }
 
     private static BitmapSource LoadItemTexture(string itemId)
@@ -749,7 +739,7 @@ internal sealed class CraftingCaptchaWindow : Window
     private static TextBlock SectionLabel(string text) => new()
     {
         Text = text,
-        Foreground = Brush("#FF3A3025"),
+        Foreground = Brush("#FF303030"),
         FontSize = 11,
         FontWeight = FontWeights.Black,
         Margin = new Thickness(2, 0, 0, 8)
@@ -782,8 +772,8 @@ internal sealed class CraftingCaptchaWindow : Window
             Width = width,
             Height = 36,
             Margin = new Thickness(5, 0, 0, 0),
-            Background = Brush("#FF55432F"),
-            BorderBrush = Brush("#FFB99A69"),
+            Background = Brush("#FF686868"),
+            BorderBrush = Brush("#FFE5E5E5"),
             BorderThickness = new Thickness(2),
             Foreground = Brushes.White,
             FontSize = 10,
