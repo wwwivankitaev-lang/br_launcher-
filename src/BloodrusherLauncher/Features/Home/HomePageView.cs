@@ -45,6 +45,7 @@ public sealed class HomePageView : UserControl
         this.context = context ?? throw new ArgumentNullException(nameof(context));
         this.viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         DataContext = viewModel;
+        Background = Brushes.Transparent;
         carouselTimer.Tick += (_, _) => ChangeHomeSlide(1, false);
         Loaded += (_, _) => StartAutoplay();
         Unloaded += (_, _) => StopAutoplay();
@@ -122,7 +123,7 @@ public sealed class HomePageView : UserControl
     private void Build()
     {
         context.EnsureLocalCharactersLoaded();
-        homeDashboard = new Grid { MinHeight = 590, Margin = new Thickness(0, 0, 0, 2), VerticalAlignment = VerticalAlignment.Stretch };
+        homeDashboard = new Grid { MinHeight = 590, Margin = new Thickness(0, 0, 0, 2), VerticalAlignment = VerticalAlignment.Stretch, Background = Brushes.Transparent };
         // Allocate dashboard sections by their real vertical demand.
         // Artwork cards stretch to each grid cell; their images crop to fill that exact area.
         homeDashboard.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.13, GridUnitType.Star), MinHeight = 205 });
