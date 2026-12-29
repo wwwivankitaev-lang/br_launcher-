@@ -159,7 +159,7 @@ internal sealed class CraftingCaptchaWindow : Window
         ResizeMode = ResizeMode.NoResize;
         WindowStyle = WindowStyle.None;
         ShowInTaskbar = false;
-        Background = new SolidColorBrush(Color.FromRgb(24, 21, 18));
+        Background = Brush("#FF292929");
         FontFamily = new FontFamily("Segoe UI");
 
         var root = new Grid { Width = 900, Height = 760, Margin = new Thickness(22) };
@@ -195,7 +195,7 @@ internal sealed class CraftingCaptchaWindow : Window
             {
                 Children =
                 {
-                    new TextBlock { Text = "ЗАДАНИЕ: СОЗДАЙ ПРЕДМЕТ", Foreground = Brush("#FFFFDFA1"), FontSize = 11, FontWeight = FontWeights.Bold },
+                    new TextBlock { Text = "ЗАДАНИЕ: СОЗДАЙ ПРЕДМЕТ", Foreground = Brush("#FFFFFFFF"), FontSize = 11, FontWeight = FontWeights.Bold },
                     targetTitle
                 }
             }
@@ -311,7 +311,7 @@ internal sealed class CraftingCaptchaWindow : Window
         footer.ColumnDefinitions.Add(new ColumnDefinition());
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         status.Text = "Собери предмет по рецептам Minecraft.";
-        status.Foreground = Brush("#FFFFDFA1");
+        status.Foreground = Brush("#FFFFFFFF");
         status.FontSize = 11;
         status.VerticalAlignment = VerticalAlignment.Center;
         status.TextWrapping = TextWrapping.Wrap;
@@ -730,7 +730,7 @@ internal sealed class CraftingCaptchaWindow : Window
     private Border MakePanel() => new()
     {
         Background = new LinearGradientBrush(PanelTop, PanelBottom, 90),
-        BorderBrush = new SolidColorBrush(Color.FromRgb(82, 65, 47)),
+        BorderBrush = new SolidColorBrush(Color.FromRgb(55, 55, 55)),
         BorderThickness = new Thickness(3),
         Padding = new Thickness(12),
         Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 8, ShadowDepth = 3, Opacity = 0.35 }
