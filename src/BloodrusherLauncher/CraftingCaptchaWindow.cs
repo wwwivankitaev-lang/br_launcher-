@@ -28,7 +28,7 @@ internal sealed class CraftingCaptchaWindow : Window
         {
             ("minecraft:chest", "Сундук"),
             ("minecraft:crafting_table", "Верстак"),
-            ("minecraft:furnace", "Печка"),
+            ("minecraft:furnace", "Печь"),
             ("minecraft:stick", "Палки (4 шт.)"),
             ("minecraft:torch", "Факелы (4 шт.)"),
             ("minecraft:bucket", "Ведро"),
@@ -37,24 +37,86 @@ internal sealed class CraftingCaptchaWindow : Window
             ("minecraft:oak_boat", "Дубовая лодка")
         };
 
-        var woods = new[] { "oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "bamboo", "crimson", "warped", "pale_oak" };
-        foreach (var wood in woods)
-            targets.Add(($"minecraft:{wood}_planks", $"Доски: {wood}"));
+        var woods = new Dictionary<string, string>
+        {
+            ["oak"] = "дубовые", ["spruce"] = "еловые", ["birch"] = "берёзовые",
+            ["jungle"] = "тропические", ["acacia"] = "акациевые", ["dark_oak"] = "из тёмного дуба",
+            ["mangrove"] = "мангровые", ["cherry"] = "вишнёвые", ["bamboo"] = "бамбуковые",
+            ["crimson"] = "багровые", ["warped"] = "искажённые", ["pale_oak"] = "из бледного дуба"
+        };
+        foreach (var (id, name) in woods)
+            targets.Add(($"minecraft:{id}_planks", $"{name} доски"));
 
-        var tiers = new[] { "wooden", "stone", "iron", "golden", "diamond" };
-        var tools = new[] { "pickaxe", "axe", "shovel", "hoe", "sword" };
-        foreach (var tier in tiers)
-        foreach (var tool in tools)
-            targets.Add(($"minecraft:{tier}_{tool}", $"{tier}: {tool}"));
+        var tiers = new Dictionary<string, string>
+        {
+            ["wooden"] = "Деревянный", ["stone"] = "Каменный", ["iron"] = "Железный",
+            ["golden"] = "Золотой", ["diamond"] = "Алмазный"
+        };
+        var tools = new Dictionary<string, string>
+        {
+            ["pickaxe"] = "кирка", ["axe"] = "топор", ["shovel"] = "лопата",
+            ["hoe"] = "мотыга", ["sword"] = "меч"
+        };
+        foreach (var (tierId, tierName) in tiers)
+        foreach (var (toolId, toolName) in tools)
+            targets.Add(($"minecraft:{tierId}_{toolId}", $"{tierName} {toolName}"));
 
-        var armorTiers = new[] { "leather", "iron", "golden", "diamond" };
-        var armorParts = new[] { "helmet", "chestplate", "leggings", "boots" };
-        foreach (var tier in armorTiers)
-        foreach (var part in armorParts)
-            targets.Add(($"minecraft:{tier}_{part}", $"{tier}: {part}"));
+        var armorTiers = new Dictionary<string, string>
+        {
+            ["leather"] = "Кожаный", ["iron"] = "Железный",
+            ["golden"] = "Золотой", ["diamond"] = "Алмазный"
+        };
+        var armorParts = new Dictionary<string, string>
+        {
+            ["helmet"] = "шлем", ["chestplate"] = "нагрудник",
+            ["leggings"] = "поножи", ["boots"] = "ботинки"
+        };
+        foreach (var (tierId, tierName) in armorTiers)
+        foreach (var (partId, partName) in armorParts)
+            targets.Add(($"minecraft:{tierId}_{partId}", $"{tierName} {partName}"));
 
         return targets.ToArray();
     }
+
+    private static string GetItemDisplayName(string itemId)
+    {
+        var exact = Targets.FirstOrDefault(target => target.Id == itemId);
+        if (!string.IsNullOrWhiteSpace(exact.Name))
+            return exact.Name;
+
+        var name = itemId.Split(':').Last();
+        return name switch
+        {
+            "oak_log" => "Дубовое бревно",
+            "spruce_log" => "Еловое бревно",
+            "birch_log" => "Берёзовое бревно",
+            "jungle_log" => "Бревно тропического дерева",
+            "acacia_log" => "Акациевое бревно",
+            "dark_oak_log" => "Бревно тёмного дуба",
+            "mangrove_log" => "Мангровое бревно",
+            "cherry_log" => "Вишнёвое бревно",
+            "bamboo_block" => "Блок бамбука",
+            "crimson_stem" => "Багровый стебель",
+            "warped_stem" => "Искажённый стебель",
+            "pale_oak_log" => "Бревно бледного дуба",
+            "oak_planks" => "Дубовые доски",
+            "acacia_planks" => "Акациевые доски",
+            "stick" => "Палка",
+            "coal" => "Уголь",
+            "iron_ingot" => "Железный слиток",
+            "gold_ingot" => "Золотой слиток",
+            "diamond" => "Алмаз",
+            "wheat" => "Пшеница",
+            "white_wool" => "Белая шерсть",
+            "leather" => "Кожа",
+            "cobblestone" => "Булыжник",
+            "dirt" => "Земля",
+            "stone" => "Камень",
+            "apple" => "Яблоко",
+            _ => name.Replace('_', ' ')
+        };
+    }
+
     private InventoryState inventory = new();
     private readonly CraftingEngine engine = new(CaptchaRecipeCatalog.Create());
     private readonly CaptchaChallengeGenerator generator = new();
@@ -476,7 +538,7 @@ internal sealed class CraftingCaptchaWindow : Window
             }
         }
         slot.Content = grid;
-        slot.ToolTip = stack is null ? null : $"{stack.ItemId} × {stack.Count}";
+        slot.ToolTip = stack is null ? null : $"{GetItemDisplayName(stack.ItemId)} × {stack.Count}";
     }
 
     // Inventory icons are rendered as pre-baked 2D sprites. No runtime 3D geometry,
@@ -493,7 +555,7 @@ internal sealed class CraftingCaptchaWindow : Window
                 Stretch = Stretch.Uniform,
                 SnapsToDevicePixels = true,
                 UseLayoutRounding = true,
-                ToolTip = itemId
+                ToolTip = GetItemDisplayName(itemId)
             };
             RenderOptions.SetBitmapScalingMode(sprite, BitmapScalingMode.NearestNeighbor);
             return sprite;
@@ -510,7 +572,7 @@ internal sealed class CraftingCaptchaWindow : Window
                 BorderThickness = new Thickness(1),
                 Child = new TextBlock
                 {
-                    Text = itemId.Split(':').Last().Replace('_', ' ').ToUpperInvariant(),
+                    Text = GetItemDisplayName(itemId),
                     Foreground = Brushes.White,
                     FontSize = Math.Max(7, size / 7),
                     FontWeight = FontWeights.Bold,
