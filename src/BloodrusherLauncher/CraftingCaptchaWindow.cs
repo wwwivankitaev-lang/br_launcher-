@@ -542,6 +542,10 @@ internal sealed class CraftingCaptchaWindow : Window
         {
             var name = itemId.Split(':').Last();
 
+            // These block items use a deliberately flat, front-facing pixel-art
+            // presentation so they match the rest of the inventory sprites.
+            if (name == "chest")
+                return CreateChestIcon(size);
             var sprite = new Image
             {
                 Source = LoadItemTexture(itemId),
@@ -580,6 +584,28 @@ internal sealed class CraftingCaptchaWindow : Window
             };
             return fallback;
         }
+    }
+
+    private static FrameworkElement CreateChestIcon(double size)
+    {
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            // Compact, front-facing chest icon. The source chest PNG is a UV atlas,
+            // not an inventory sprite, so it must not be stretched into the slot.
+            Pixel(dc, "#FF292929", 4, 7, 24, 20);
+            Pixel(dc, "#FF8A5A2B", 5, 8, 22, 7);
+            Pixel(dc, "#FF6F431F", 5, 15, 22, 11);
+            Pixel(dc, "#FFB77A3D", 7, 9, 18, 4);
+            Pixel(dc, "#FF9B642F", 7, 16, 18, 7);
+            Pixel(dc, "#FF3D2818", 5, 13, 22, 2);
+            Pixel(dc, "#FF4B321C", 7, 18, 18, 1);
+            Pixel(dc, "#FFE1B65C", 14, 13, 4, 7);
+            Pixel(dc, "#FF6A471F", 15, 14, 2, 4);
+            Pixel(dc, "#FF3A2414", 6, 26, 4, 2);
+            Pixel(dc, "#FF3A2414", 22, 26, 4, 2);
+        }
+        return CreatePixelImage(visual, size);
     }
 
     private static BitmapSource LoadItemTexture(string itemId)
