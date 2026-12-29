@@ -178,7 +178,7 @@ public sealed class InventoryState
         if (!rightClick) (slot, Cursor) = (Cursor, slot);
     }
 
-    private static void CollectFrom(InventoryStack?[] source, string itemId, ref int movedTotal)
+    private void CollectFrom(InventoryStack?[] source, string itemId, ref int movedTotal)
     {
         for (var i = 0; i < source.Length && CursorCapacityAvailable(); i++)
         {
