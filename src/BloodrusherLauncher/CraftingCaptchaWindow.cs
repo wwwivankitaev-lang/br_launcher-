@@ -349,18 +349,7 @@ internal sealed class CraftingCaptchaWindow : Window
         }
 
         cursorItemVisual.Children.Clear();
-        var image = new Image
-        {
-            Source = LoadItemTexture(held.ItemId),
-            Width = 40,
-            Height = 40,
-            Stretch = Stretch.Uniform,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            SnapsToDevicePixels = true
-        };
-        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
-        cursorItemVisual.Children.Add(image);
+        cursorItemVisual.Children.Add(CreateItemVisual(held.ItemId, 40));
         if (held.Count > 1)
         {
             cursorItemVisual.Children.Add(new TextBlock
@@ -396,16 +385,7 @@ internal sealed class CraftingCaptchaWindow : Window
         var grid = new Grid();
         if (stack is not null)
         {
-            var image = new Image
-            {
-                Source = LoadItemTexture(stack.ItemId),
-                Width = 38,
-                Height = 38,
-                Stretch = Stretch.Uniform,
-                SnapsToDevicePixels = true
-            };
-            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
-            grid.Children.Add(image);
+            grid.Children.Add(CreateItemVisual(stack.ItemId, 38));
             if (stack.Count > 1)
             {
                 var count = new TextBlock
@@ -422,6 +402,55 @@ internal sealed class CraftingCaptchaWindow : Window
             }
         }
         slot.Content = grid;
+    }
+
+    // Minecraft inventory rendering: flat item sprites stay pixel-perfect;
+    // placeable block items use an isometric cube with the original block texture.
+    private static readonly HashSet<string> BlockItemIds = new(StringComparer.Ordinal)
+    {
+        "dirt", "stone", "cobblestone", "oak_planks", "acacia_planks",
+        "oak_log", "acacia_log"
+    };
+
+    private static FrameworkElement CreateItemVisual(string itemId, double size)
+    {
+        var texture = LoadItemTexture(itemId);
+        var name = itemId.Split(':').Last();
+        if (!BlockItemIds.Contains(name))
+        {
+            var sprite = new Image
+            {
+                Source = texture,
+                Width = size,
+                Height = size,
+                Stretch = Stretch.Uniform,
+                SnapsToDevicePixels = true
+            };
+            RenderOptions.SetBitmapScalingMode(sprite, BitmapScalingMode.NearestNeighbor);
+            return sprite;
+        }
+
+        var canvas = new Canvas { Width = size, Height = size, IsHitTestVisible = false };
+        var unit = size * 0.43;
+        var top = new Point(size * 0.50, size * 0.10);
+        var left = new Point(size * 0.08, size * 0.34);
+        var right = new Point(size * 0.50, size * 0.57);
+        var back = new Point(size * 0.92, size * 0.34);
+        var bottom = new Point(size * 0.50, size * 0.91);
+        var topFace = new Polygon { Points = new PointCollection { top, back, right, left }, Stroke = new SolidColorBrush(Color.FromArgb(110, 0, 0, 0)), StrokeThickness = 0.7 };
+        var leftFace = new Polygon { Points = new PointCollection { left, right, bottom, new Point(size * 0.08, size * 0.68) }, Stroke = new SolidColorBrush(Color.FromArgb(130, 0, 0, 0)), StrokeThickness = 0.7 };
+        var rightFace = new Polygon { Points = new PointCollection { right, back, new Point(size * 0.92, size * 0.68), bottom }, Stroke = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)), StrokeThickness = 0.7 };
+        var brush = new ImageBrush(texture) { Stretch = Stretch.Fill, Viewport = new Rect(0, 0, 1, 1), ViewportUnits = BrushMappingMode.RelativeToBoundingBox };
+        RenderOptions.SetBitmapScalingMode(brush, BitmapScalingMode.NearestNeighbor);
+        topFace.Fill = brush;
+        leftFace.Fill = new ImageBrush(texture) { Stretch = Stretch.Fill, Opacity = 0.82 };
+        rightFace.Fill = new ImageBrush(texture) { Stretch = Stretch.Fill, Opacity = 0.66 };
+        RenderOptions.SetBitmapScalingMode(leftFace.Fill, BitmapScalingMode.NearestNeighbor);
+        RenderOptions.SetBitmapScalingMode(rightFace.Fill, BitmapScalingMode.NearestNeighbor);
+        canvas.Children.Add(leftFace);
+        canvas.Children.Add(rightFace);
+        canvas.Children.Add(topFace);
+        return canvas;
     }
 
     private static BitmapImage LoadItemTexture(string itemId)
