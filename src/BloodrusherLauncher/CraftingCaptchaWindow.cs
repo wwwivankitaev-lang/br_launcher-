@@ -39,13 +39,13 @@ internal sealed class CraftingCaptchaWindow : Window
 
         var woods = new Dictionary<string, string>
         {
-            ["oak"] = "Дубовые", ["spruce"] = "Еловые", ["birch"] = "Берёзовые",
-            ["jungle"] = "Тропические", ["acacia"] = "Акациевые", ["dark_oak"] = "Из тёмного дуба",
-            ["mangrove"] = "Мангровые", ["cherry"] = "Вишнёвые", ["bamboo"] = "Бамбуковые",
-            ["crimson"] = "Багровые", ["warped"] = "Искажённые", ["pale_oak"] = "Из бледного дуба"
+            ["oak"] = "Дубовые доски", ["spruce"] = "Еловые доски", ["birch"] = "Берёзовые доски",
+            ["jungle"] = "Тропические доски", ["acacia"] = "Акациевые доски", ["dark_oak"] = "Доски из тёмного дуба",
+            ["mangrove"] = "Мангровые доски", ["cherry"] = "Вишнёвые доски", ["bamboo"] = "Бамбуковые доски",
+            ["crimson"] = "Багровые доски", ["warped"] = "Искажённые доски", ["pale_oak"] = "Доски из бледного дуба"
         };
         foreach (var (id, name) in woods)
-            targets.Add(($"minecraft:{id}_planks", $"{name} доски"));
+            targets.Add(($"minecraft:{id}_planks", name));
 
         var tiers = new Dictionary<string, (string Masculine, string Feminine)>
         {
