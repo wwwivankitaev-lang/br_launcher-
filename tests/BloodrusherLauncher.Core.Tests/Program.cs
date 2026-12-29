@@ -469,16 +469,18 @@ internal static class Program
         Equal(true, full.CanInsert(new InventoryStack("minecraft:diamond", 1)), "matching partial stack has capacity");
 
         var closing = new InventoryState();
+        for (var i = 0; i < InventoryState.PlayerSlotCount; i++)
+            closing.SetSlot(i, new InventoryStack("minecraft:stone", 64));
         closing.SetCraftingSlot(0, new InventoryStack("minecraft:stick", 4));
         var returned = closing.CloseCraftingGrid();
         Equal(1, returned.Count, "closing crafting grid returns items that cannot fit");
         Equal<InventoryStack?>(null, closing.GetCraftingSlot(0), "crafting grid emptied on close");
 
         var collect = new InventoryState();
-        collect.SetCursor(new InventoryStack("minecraft:coal", 2));
+        collect.SetCursor(new InventoryStack("minecraft:coal", 47));
         collect.SetSlot(0, new InventoryStack("minecraft:coal", 10));
         collect.SetCraftingSlot(0, new InventoryStack("minecraft:coal", 7));
-        Equal(62, collect.CollectMatchingItems("minecraft:coal"), "double-click collect moves matching items to cursor");
+        Equal(17, collect.CollectMatchingItems("minecraft:coal"), "double-click collect moves matching items to cursor");
         Equal(64, collect.Cursor!.Count, "double-click collect fills cursor stack");
         Equal(0, collect.GetSlot(0)!.Count + collect.GetCraftingSlot(0)!.Count, "double-click collect empties source stacks");
     }
