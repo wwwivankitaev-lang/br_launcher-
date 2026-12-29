@@ -1,0 +1,411 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
+
+namespace BloodrusherLauncher;
+
+/// <summary>
+/// Client-side Redstone routing puzzle. The server must issue and validate
+/// production challenges; this window is only the launcher UI/prototype.
+/// </summary>
+internal sealed class RedstoneCaptchaWindow : Window
+{
+    private const int Size = 4;
+    private const int MinPath = 8;
+    private const int MaxPath = 12;
+    private static readonly Random Random = new();
+    private readonly Tile[,] tiles = new Tile[Size, Size];
+    private readonly Button[,] buttons = new Button[Size, Size];
+    private readonly Grid board = new();
+    private readonly TextBlock status = new();
+    private readonly int[,] directions = { { 0, -1 }, { 1, 0 }, { 0, 1 }, { -1, 0 } };
+    private Puzzle puzzle = null!;
+    private bool completed;
+
+    public RedstoneCaptchaWindow(string theme)
+    {
+        var accent = theme.Contains("миф", StringComparison.OrdinalIgnoreCase) || theme.Contains("myth", StringComparison.OrdinalIgnoreCase)
+            ? Color.FromRgb(154, 114, 232)
+            : theme.Contains("тём", StringComparison.OrdinalIgnoreCase) || theme.Contains("тем", StringComparison.OrdinalIgnoreCase) || theme.Contains("dark", StringComparison.OrdinalIgnoreCase)
+                ? Color.FromRgb(119, 125, 139)
+                : Color.FromRgb(224, 68, 80);
+        var accentBrush = new SolidColorBrush(accent);
+        Background = new SolidColorBrush(Color.FromRgb(11, 11, 17));
+        Foreground = Brushes.White;
+        Title = "Bloodrusher — Проверка";
+        Width = 650;
+        Height = 690;
+        MinWidth = 650;
+        MinHeight = 690;
+        ResizeMode = ResizeMode.NoResize;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowStyle = WindowStyle.None;
+        ShowInTaskbar = false;
+
+        var root = new Grid { Margin = new Thickness(24) };
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition());
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        var heading = new TextBlock
+        {
+            Text = "ПОДОЖГИ TNT",
+            FontSize = 25,
+            FontWeight = FontWeights.Bold,
+            Foreground = accentBrush,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 8, 0, 5)
+        };
+        root.Children.Add(heading);
+        var subtitle = new TextBlock
+        {
+            Text = "Поверни редстоун-блоки и проведи сигнал от факела к TNT.",
+            FontSize = 12,
+            Foreground = new SolidColorBrush(Color.FromRgb(169, 165, 170)),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 0, 0, 16)
+        };
+        Grid.SetRow(subtitle, 1);
+        root.Children.Add(subtitle);
+
+        var boardFrame = new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(20, 20, 29)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(52, 49, 59)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(12),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var outer = new Grid();
+        for (var i = 0; i < 6; i++)
+        {
+            outer.RowDefinitions.Add(new RowDefinition { Height = i is 0 or 5 ? new GridLength(42) : new GridLength(72) });
+            outer.ColumnDefinitions.Add(new ColumnDefinition { Width = i is 0 or 5 ? new GridLength(42) : new GridLength(72) });
+        }
+        board.Width = 432;
+        board.Height = 432;
+        for (var i = 0; i < Size; i++)
+        {
+            board.RowDefinitions.Add(new RowDefinition { Height = new GridLength(72) });
+            board.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(72) });
+        }
+        for (var row = 0; row < Size; row++)
+        for (var col = 0; col < Size; col++)
+        {
+            var button = new Button
+            {
+                Width = 68,
+                Height = 68,
+                Padding = new Thickness(0),
+                Margin = new Thickness(2),
+                Background = new SolidColorBrush(Color.FromRgb(37, 37, 48)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(70, 67, 78)),
+                BorderThickness = new Thickness(1),
+                Cursor = System.Windows.Input.Cursors.Hand,
+                Tag = (row, col)
+            };
+            button.Click += OnTileClick;
+            buttons[row, col] = button;
+            Grid.SetRow(button, row);
+            Grid.SetColumn(button, col);
+            board.Children.Add(button);
+        }
+        Grid.SetRow(board, 1);
+        Grid.SetColumn(board, 1);
+        outer.Children.Add(board);
+
+        var source = new TextBlock { Text = "🔥", FontSize = 25, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var target = new TextBlock { Text = "🧨", FontSize = 25, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        PlaceMarker(outer, source, true);
+        PlaceMarker(outer, target, false);
+        boardFrame.Child = outer;
+        Grid.SetRow(boardFrame, 2);
+        root.Children.Add(boardFrame);
+
+        status.Text = "Маршрут содержит не менее 8 блоков. Нажимай на блоки, чтобы вращать их.";
+        status.Foreground = new SolidColorBrush(Color.FromRgb(169, 165, 170));
+        status.FontSize = 11;
+        status.TextAlignment = TextAlignment.Center;
+        status.TextWrapping = TextWrapping.Wrap;
+        status.Margin = new Thickness(0, 14, 0, 10);
+        Grid.SetRow(status, 3);
+        root.Children.Add(status);
+
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        var reset = MakeButton("НОВАЯ СХЕМА", accentBrush, () => NewPuzzle());
+        var cancel = MakeButton("ОТМЕНА", new SolidColorBrush(Color.FromRgb(42, 42, 52)), () => { DialogResult = false; Close(); });
+        actions.Children.Add(reset);
+        actions.Children.Add(cancel);
+        Grid.SetRow(actions, 4);
+        root.Children.Add(actions);
+        Content = root;
+
+        NewPuzzle();
+    }
+
+    private void PlaceMarker(Grid outer, TextBlock marker, bool isSource)
+    {
+        var cell = isSource ? puzzle.Start : puzzle.Finish;
+        var side = isSource ? puzzle.StartSide : puzzle.FinishSide;
+        var row = cell / Size + 1;
+        var col = cell % Size + 1;
+        if (side == 0) row = 0;
+        else if (side == 1) col = 5;
+        else if (side == 2) row = 5;
+        else col = 0;
+        if (side == 0 || side == 2) Grid.SetColumn(marker, col);
+        else Grid.SetRow(marker, row);
+        Grid.SetRow(marker, row);
+        Grid.SetColumn(marker, col);
+        outer.Children.Add(marker);
+    }
+
+    private Button MakeButton(string text, Brush background, Action action)
+    {
+        var button = new Button
+        {
+            Content = text,
+            Height = 38,
+            MinWidth = 145,
+            Margin = new Thickness(5, 0, 5, 0),
+            Padding = new Thickness(12, 0, 12, 0),
+            Background = background,
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            FontSize = 11,
+            FontWeight = FontWeights.Bold,
+            Cursor = System.Windows.Input.Cursors.Hand
+        };
+        button.Click += (_, _) => action();
+        return button;
+    }
+
+    private void NewPuzzle()
+    {
+        completed = false;
+        puzzle = GeneratePuzzle();
+        for (var row = 0; row < Size; row++)
+        for (var col = 0; col < Size; col++)
+        {
+            var index = row * Size + col;
+            tiles[row, col] = new Tile(puzzle.Ports[index].ToArray());
+            DrawTile(row, col, false);
+        }
+        status.Text = $"Найди соединение от 🔥 до 🧨. Минимальная длина маршрута — {MinPath} блоков.";
+    }
+
+    private static Puzzle GeneratePuzzle()
+    {
+        for (var attempt = 0; attempt < 500; attempt++)
+        {
+            var boundary = Enumerable.Range(0, 16)
+                .SelectMany(index => BoundarySides(index).Select(side => (Index: index, Side: side)))
+                .OrderBy(_ => Random.Next())
+                .ToArray();
+            foreach (var start in boundary)
+            {
+                var targetLength = Random.Next(MinPath, MaxPath + 1);
+                var path = new List<int> { start.Index };
+                var used = new HashSet<int> { start.Index };
+                if (!FindPath(start.Index, -1, targetLength, path, used, out var finish, out var finishSide))
+                    continue;
+
+                var ports = new int[16][];
+                for (var i = 0; i < 16; i++)
+                    ports[i] = Random.Next(2) == 0 ? new[] { 0, 2 } : new[] { 1, 3 };
+
+                for (var i = 0; i < path.Count; i++)
+                {
+                    var current = path[i];
+                    var required = new List<int>();
+                    if (i == 0) required.Add(start.Side);
+                    else required.Add(DirectionBetween(path[i], path[i - 1]));
+                    if (i == path.Count - 1) required.Add(finishSide);
+                    else required.Add(DirectionBetween(path[i], path[i + 1]));
+                    ports[current] = required.Distinct().ToArray();
+                }
+
+                // Scramble every tile by a random quarter-turn. The solution is
+                // deliberately not exposed to the UI or used by the validator.
+                foreach (var tile in ports)
+                {
+                    var turns = Random.Next(4);
+                    for (var turn = 0; turn < turns; turn++)
+                        for (var p = 0; p < tile.Length; p++)
+                            tile[p] = (tile[p] + 1) % 4;
+                }
+                return new Puzzle(ports, start.Index, finish, start.Side, finishSide, path.Count);
+            }
+        }
+        throw new InvalidOperationException("Не удалось сгенерировать маршрут CAPTCHA.");
+    }
+
+    private static bool FindPath(int current, int previous, int targetLength, List<int> path, HashSet<int> used, out int finish, out int finishSide)
+    {
+        finish = -1;
+        finishSide = -1;
+        if (path.Count == targetLength)
+        {
+            var incoming = previous < 0 ? -1 : DirectionBetween(current, previous);
+            var exits = BoundarySides(current).Where(side => side != incoming).ToArray();
+            if (exits.Length > 0)
+            {
+                finish = current;
+                finishSide = exits[Random.Next(exits.Length)];
+                return true;
+            }
+            return false;
+        }
+
+        var candidates = Enumerable.Range(0, 4)
+            .Select(side => (Row: current / Size + Directions[side, 1], Col: current % Size + Directions[side, 0]))
+            .Where(p => p.Row >= 0 && p.Row < Size && p.Col >= 0 && p.Col < Size)
+            .Select(p => p.Row * Size + p.Col)
+            .Where(next => next != previous && !used.Contains(next))
+            .OrderBy(_ => Random.Next())
+            .ToArray();
+
+        foreach (var next in candidates)
+        {
+            used.Add(next);
+            path.Add(next);
+            if (FindPath(next, current, targetLength, path, used, out finish, out finishSide))
+                return true;
+            path.RemoveAt(path.Count - 1);
+            used.Remove(next);
+        }
+        return false;
+    }
+
+    private static int[] BoundarySides(int index)
+    {
+        var row = index / Size;
+        var col = index % Size;
+        var result = new List<int>();
+        if (row == 0) result.Add(0);
+        if (col == Size - 1) result.Add(1);
+        if (row == Size - 1) result.Add(2);
+        if (col == 0) result.Add(3);
+        return result.ToArray();
+    }
+
+    private static int DirectionBetween(int from, int to)
+    {
+        var dr = to / Size - from / Size;
+        var dc = to % Size - from % Size;
+        if (dr == -1) return 0;
+        if (dc == 1) return 1;
+        if (dr == 1) return 2;
+        return 3;
+    }
+
+    private void OnTileClick(object sender, RoutedEventArgs e)
+    {
+        if (completed || sender is not Button { Tag: ValueTuple<int, int> position }) return;
+        var tile = tiles[position.Item1, position.Item2];
+        tile.Ports = tile.Ports.Select(port => (port + 1) % 4).ToArray();
+        DrawTile(position.Item1, position.Item2, false);
+        var active = TraceSignal();
+        for (var row = 0; row < Size; row++)
+        for (var col = 0; col < Size; col++)
+            DrawTile(row, col, active.Contains(row * Size + col));
+
+        if (active.Contains(puzzle.Finish))
+        {
+            completed = true;
+            status.Text = "СИГНАЛ ДОШЁЛ ДО TNT! Проверка пройдена.";
+            status.Foreground = new SolidColorBrush(Color.FromRgb(255, 104, 112));
+            DialogResult = true;
+            Close();
+        }
+        else
+        {
+            status.Text = $"Сигнал активировал {active.Count} блок(ов). Продолжай вращать.";
+        }
+    }
+
+    private HashSet<int> TraceSignal()
+    {
+        var active = new HashSet<int>();
+        var queue = new Queue<int>();
+        if (!tiles[puzzle.Start / Size, puzzle.Start % Size].Ports.Contains(puzzle.StartSide))
+            return active;
+        active.Add(puzzle.Start);
+        queue.Enqueue(puzzle.Start);
+
+        while (queue.Count > 0)
+        {
+            var current = queue.Dequeue();
+            var row = current / Size;
+            var col = current % Size;
+            foreach (var port in tiles[row, col].Ports)
+            {
+                var nr = row + directions[port, 1];
+                var nc = col + directions[port, 0];
+                if (nr < 0 || nr >= Size || nc < 0 || nc >= Size)
+                {
+                    if (current == puzzle.Finish && port == puzzle.FinishSide)
+                        return active;
+                    continue;
+                }
+                var neighbor = tiles[nr, nc];
+                var opposite = (port + 2) % 4;
+                if (!neighbor.Ports.Contains(opposite)) continue;
+                var next = nr * Size + nc;
+                if (active.Add(next)) queue.Enqueue(next);
+            }
+        }
+        return active;
+    }
+
+    private void DrawTile(int row, int col, bool active)
+    {
+        var canvas = new Canvas { Width = 64, Height = 64 };
+        var color = active ? Color.FromRgb(255, 55, 66) : Color.FromRgb(132, 133, 146);
+        foreach (var port in tiles[row, col].Ports)
+        {
+            var (x, y) = port switch
+            {
+                0 => (32d, 2d),
+                1 => (62d, 32d),
+                2 => (32d, 62d),
+                _ => (2d, 32d)
+            };
+            var line = new Line
+            {
+                X1 = 32, Y1 = 32, X2 = x, Y2 = y,
+                Stroke = new SolidColorBrush(color),
+                StrokeThickness = active ? 7 : 5,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round
+            };
+            canvas.Children.Add(line);
+        }
+        canvas.Children.Add(new Ellipse
+        {
+            Width = 11, Height = 11,
+            Fill = new SolidColorBrush(active ? Colors.White : color)
+        });
+        Canvas.SetLeft(canvas.Children[^1], 26.5);
+        Canvas.SetTop(canvas.Children[^1], 26.5);
+        buttons[row, col].Content = canvas;
+        buttons[row, col].Background = new SolidColorBrush(active
+            ? Color.FromRgb(75, 20, 29)
+            : Color.FromRgb(37, 37, 48));
+        buttons[row, col].BorderBrush = new SolidColorBrush(active
+            ? Color.FromRgb(230, 60, 72)
+            : Color.FromRgb(70, 67, 78));
+    }
+
+    private sealed class Tile(int[] ports)
+    {
+        public int[] Ports { get; set; } = ports;
+    }
+
+    private sealed record Puzzle(int[][] Ports, int Start, int Finish, int StartSide, int FinishSide, int Length);
+}
