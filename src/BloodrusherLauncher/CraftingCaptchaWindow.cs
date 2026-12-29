@@ -47,33 +47,40 @@ internal sealed class CraftingCaptchaWindow : Window
         foreach (var (id, name) in woods)
             targets.Add(($"minecraft:{id}_planks", $"{name} доски"));
 
-        var tiers = new Dictionary<string, string>
+        var tiers = new Dictionary<string, (string Masculine, string Feminine)>
         {
-            ["wooden"] = "Деревянный", ["stone"] = "Каменный", ["iron"] = "Железный",
-            ["golden"] = "Золотой", ["diamond"] = "Алмазный"
+            ["wooden"] = ("Деревянный", "Деревянная"), ["stone"] = ("Каменный", "Каменная"),
+            ["iron"] = ("Железный", "Железная"), ["golden"] = ("Золотой", "Золотая"),
+            ["diamond"] = ("Алмазный", "Алмазная")
         };
         var tools = new Dictionary<string, string>
         {
             ["pickaxe"] = "кирка", ["axe"] = "топор", ["shovel"] = "лопата",
             ["hoe"] = "мотыга", ["sword"] = "меч"
         };
-        foreach (var (tierId, tierName) in tiers)
+        foreach (var (tierId, adjectives) in tiers)
         foreach (var (toolId, toolName) in tools)
-            targets.Add(($"minecraft:{tierId}_{toolId}", $"{tierName} {toolName}"));
-
-        var armorTiers = new Dictionary<string, string>
         {
-            ["leather"] = "Кожаный", ["iron"] = "Железный",
-            ["golden"] = "Золотой", ["diamond"] = "Алмазный"
+            var adjective = toolId is "pickaxe" or "shovel" or "hoe" ? adjectives.Feminine : adjectives.Masculine;
+            targets.Add(($"minecraft:{tierId}_{toolId}", $"{adjective} {toolName}"));
+        }
+
+        var armorTiers = new Dictionary<string, (string Singular, string Plural)>
+        {
+            ["leather"] = ("Кожаный", "Кожаные"), ["iron"] = ("Железный", "Железные"),
+            ["golden"] = ("Золотой", "Золотые"), ["diamond"] = ("Алмазный", "Алмазные")
         };
         var armorParts = new Dictionary<string, string>
         {
             ["helmet"] = "шлем", ["chestplate"] = "нагрудник",
             ["leggings"] = "поножи", ["boots"] = "ботинки"
         };
-        foreach (var (tierId, tierName) in armorTiers)
+        foreach (var (tierId, adjectives) in armorTiers)
         foreach (var (partId, partName) in armorParts)
-            targets.Add(($"minecraft:{tierId}_{partId}", $"{tierName} {partName}"));
+        {
+            var adjective = partId is "leggings" or "boots" ? adjectives.Plural : adjectives.Singular;
+            targets.Add(($"minecraft:{tierId}_{partId}", $"{adjective} {partName}"));
+        }
 
         return targets.ToArray();
     }
