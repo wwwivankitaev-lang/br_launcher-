@@ -485,6 +485,40 @@ internal static class Program
         Equal(0, (collect.GetSlot(0)?.Count ?? 0) + (collect.GetCraftingSlot(0)?.Count ?? 0), "double-click collect empties source stacks");
     }
 
+    private static void TestCaptchaCatalogHoeRecipes()
+    {
+        var engine = new CraftingEngine(CaptchaRecipeCatalog.Create());
+        var materials = new[]
+        {
+            ("wooden", "minecraft:oak_planks"),
+            ("stone", "minecraft:cobblestone"),
+            ("iron", "minecraft:iron_ingot"),
+            ("golden", "minecraft:gold_ingot"),
+            ("diamond", "minecraft:diamond")
+        };
+
+        foreach (var (tier, materialId) in materials)
+        {
+            var grid = new InventoryStack?[InventoryState.CraftingSlotCount];
+            grid[0] = new InventoryStack(materialId, 1);
+            grid[1] = new InventoryStack(materialId, 1);
+            grid[4] = new InventoryStack("minecraft:stick", 1);
+            grid[7] = new InventoryStack("minecraft:stick", 1);
+
+            var match = engine.FindMatch(grid);
+            Equal($"minecraft:{tier}_hoe", match?.Recipe.ResultItemId,
+                $"{tier} hoe uses two top materials and two vertically aligned sticks");
+            Equal(1, match!.Recipe.ResultCount, $"{tier} hoe output count");
+
+            var oldIncorrectShape = new InventoryStack?[InventoryState.CraftingSlotCount];
+            oldIncorrectShape[0] = new InventoryStack(materialId, 1);
+            oldIncorrectShape[1] = new InventoryStack(materialId, 1);
+            oldIncorrectShape[4] = new InventoryStack("minecraft:stick", 1);
+            Equal<RecipeMatch?>(null, engine.FindMatch(oldIncorrectShape),
+                $"{tier} hoe rejects the previous incorrect pattern");
+        }
+    }
+
     private static void TestCraftingRecipeMatching()
     {
         var shaped = RecipeDefinition.Shaped("test-shape", "minecraft:torch", 4, 1, 2,
@@ -818,6 +852,7 @@ internal static class Program
         TestArchitectureBoundaries();
         TestCraftingInventoryMechanics();
         TestCraftingRecipeMatching();
+        TestCaptchaCatalogHoeRecipes();
         TestFileLoggerUsesGeneralLogName();
         TestPageLifecycleCoordinator().GetAwaiter().GetResult();
         TestPageLifecycleCancelsInFlightActivation().GetAwaiter().GetResult();
