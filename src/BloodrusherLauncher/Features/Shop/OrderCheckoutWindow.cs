@@ -182,7 +182,7 @@ public sealed class OrderCheckoutWindow : UserControl
         }
         var actions = Row();
         actions.Children.Add(Button("Вернуться в магазин", CloseCurrentAsync));
-        actions.Children.Add(Button("Купить · СБП", CreateOrder, true));
+        actions.Children.Add(Button("Купить · СБП", ContinueToSbpPayment, true));
         body.Children.Add(actions);
     }
 
@@ -757,6 +757,17 @@ public sealed class OrderCheckoutWindow : UserControl
             ? Screen.Payment
             : order.Status == DemoOrderStatus.Created ? Screen.Review : Screen.Result;
         Render();
+    }
+
+    private void ContinueToSbpPayment()
+    {
+        if (order?.Status == DemoOrderStatus.Created)
+        {
+            selectedMethodId = "sbp";
+            BeginPaymentAsync();
+            return;
+        }
+        CreateOrder();
     }
 
     private async void CreateOrder()
