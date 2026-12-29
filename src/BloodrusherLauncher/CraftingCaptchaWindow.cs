@@ -404,8 +404,8 @@ internal sealed class CraftingCaptchaWindow : Window
         slot.Content = grid;
     }
 
-    // Minecraft inventory rendering: flat item sprites stay pixel-perfect;
-    // placeable block items use an isometric cube with the original block texture.
+    // Minecraft-style GUI item renderer. Block items are rendered as textured
+    // cuboids in a perspective viewport; flat/generated item icons remain pixel-perfect.
     private static readonly HashSet<string> BlockItemIds = new(StringComparer.Ordinal)
     {
         "dirt", "stone", "cobblestone", "oak_planks", "acacia_planks",
@@ -430,23 +430,66 @@ internal sealed class CraftingCaptchaWindow : Window
             return sprite;
         }
 
-        var canvas = new Canvas { Width = size, Height = size, IsHitTestVisible = false };
-        var top = new Point(size * 0.50, size * 0.10);
-        var left = new Point(size * 0.08, size * 0.34);
-        var right = new Point(size * 0.50, size * 0.57);
-        var back = new Point(size * 0.92, size * 0.34);
-        var bottom = new Point(size * 0.50, size * 0.91);
-        var topFace = new Polygon { Points = new PointCollection { top, back, right, left }, Stroke = new SolidColorBrush(Color.FromArgb(110, 0, 0, 0)), StrokeThickness = 0.7 };
-        var leftFace = new Polygon { Points = new PointCollection { left, right, bottom, new Point(size * 0.08, size * 0.68) }, Stroke = new SolidColorBrush(Color.FromArgb(130, 0, 0, 0)), StrokeThickness = 0.7 };
-        var rightFace = new Polygon { Points = new PointCollection { right, back, new Point(size * 0.92, size * 0.68), bottom }, Stroke = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)), StrokeThickness = 0.7 };
-        var brush = new ImageBrush(texture) { Stretch = Stretch.Fill, Viewport = new Rect(0, 0, 1, 1), ViewportUnits = BrushMappingMode.RelativeToBoundingBox };
-        topFace.Fill = brush;
-        leftFace.Fill = new ImageBrush(texture) { Stretch = Stretch.Fill, Opacity = 0.82 };
-        rightFace.Fill = new ImageBrush(texture) { Stretch = Stretch.Fill, Opacity = 0.66 };
-        canvas.Children.Add(leftFace);
-        canvas.Children.Add(rightFace);
-        canvas.Children.Add(topFace);
-        return canvas;
+        var viewport = new Viewport3D
+        {
+            Width = size,
+            Height = size,
+            ClipToBounds = true,
+            IsHitTestVisible = false
+        };
+        var camera = new PerspectiveCamera
+        {
+            Position = new Point3D(2.6, 2.5, 3.2),
+            LookDirection = new Vector3D(-2.6, -2.5, -3.2),
+            UpDirection = new Vector3D(0, 1, 0),
+            FieldOfView = 35
+        };
+        viewport.Camera = camera;
+
+        var modelGroup = new Model3DGroup();
+        modelGroup.Children.Add(new AmbientLight(Color.FromRgb(115, 115, 115)));
+        modelGroup.Children.Add(new DirectionalLight(Color.FromRgb(255, 255, 255), new Vector3D(-1, -2, -3)));
+        modelGroup.Children.Add(new DirectionalLight(Color.FromRgb(125, 125, 125), new Vector3D(2, 1, 2)));
+
+        // Minecraft GUI block silhouette: three visible faces with perspective.
+        // Each face uses the supplied vanilla block texture, nearest-neighbour sampled.
+        AddTexturedFace(modelGroup, texture,
+            new Point3D(-0.5, 0.5, -0.5), new Point3D(0.5, 0.5, -0.5),
+            new Point3D(0.5, 0.5, 0.5), new Point3D(-0.5, 0.5, 0.5));
+        AddTexturedFace(modelGroup, texture,
+            new Point3D(-0.5, -0.5, 0.5), new Point3D(0.5, -0.5, 0.5),
+            new Point3D(0.5, 0.5, 0.5), new Point3D(-0.5, 0.5, 0.5));
+        AddTexturedFace(modelGroup, texture,
+            new Point3D(0.5, -0.5, -0.5), new Point3D(0.5, -0.5, 0.5),
+            new Point3D(0.5, 0.5, 0.5), new Point3D(0.5, 0.5, -0.5));
+
+        var visual = new ModelVisual3D { Content = modelGroup };
+        viewport.Children.Add(visual);
+        return viewport;
+    }
+
+    private static void AddTexturedFace(Model3DGroup group, BitmapSource texture,
+        Point3D a, Point3D b, Point3D c, Point3D d)
+    {
+        var mesh = new MeshGeometry3D
+        {
+            Positions = new Point3DCollection { a, b, c, d },
+            TextureCoordinates = new PointCollection
+            {
+                new Point(0, 1), new Point(1, 1), new Point(1, 0), new Point(0, 0)
+            },
+            TriangleIndices = new Int32Collection { 0, 1, 2, 0, 2, 3 }
+        };
+        var brush = new ImageBrush(texture)
+        {
+            Stretch = Stretch.Fill,
+            TileMode = TileMode.None,
+            Viewport = new Rect(0, 0, 1, 1),
+            ViewportUnits = BrushMappingMode.RelativeToBoundingBox
+        };
+        RenderOptions.SetBitmapScalingMode(brush, BitmapScalingMode.NearestNeighbor);
+        var material = new DiffuseMaterial(brush);
+        group.Children.Add(new GeometryModel3D(mesh, material) { BackMaterial = material });
     }
 
     private static BitmapImage LoadItemTexture(string itemId)
