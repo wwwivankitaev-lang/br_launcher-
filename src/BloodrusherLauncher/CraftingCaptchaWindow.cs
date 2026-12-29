@@ -39,10 +39,10 @@ internal sealed class CraftingCaptchaWindow : Window
 
         var woods = new Dictionary<string, string>
         {
-            ["oak"] = "дубовые", ["spruce"] = "еловые", ["birch"] = "берёзовые",
-            ["jungle"] = "тропические", ["acacia"] = "акациевые", ["dark_oak"] = "из тёмного дуба",
-            ["mangrove"] = "мангровые", ["cherry"] = "вишнёвые", ["bamboo"] = "бамбуковые",
-            ["crimson"] = "багровые", ["warped"] = "искажённые", ["pale_oak"] = "из бледного дуба"
+            ["oak"] = "Дубовые", ["spruce"] = "Еловые", ["birch"] = "Берёзовые",
+            ["jungle"] = "Тропические", ["acacia"] = "Акациевые", ["dark_oak"] = "Из тёмного дуба",
+            ["mangrove"] = "Мангровые", ["cherry"] = "Вишнёвые", ["bamboo"] = "Бамбуковые",
+            ["crimson"] = "Багровые", ["warped"] = "Искажённые", ["pale_oak"] = "Из бледного дуба"
         };
         foreach (var (id, name) in woods)
             targets.Add(($"minecraft:{id}_planks", $"{name} доски"));
@@ -594,10 +594,23 @@ internal sealed class CraftingCaptchaWindow : Window
         }
     }
 
-    private static BitmapImage LoadItemTexture(string itemId)
+    private static BitmapSource LoadItemTexture(string itemId)
     {
         var name = itemId.Split(':').Last();
-        var uri = new Uri($"pack://application:,,,/BloodrusherLauncher;component/Assets/Minecraft/Items/{name}.png", UriKind.Absolute);
+        var baseTexture = LoadBitmap($"Assets/Minecraft/Items/{name}.png");
+        if (!name.StartsWith("leather_", StringComparison.Ordinal) ||
+            name.EndsWith("_overlay", StringComparison.Ordinal))
+            return baseTexture;
+
+        // Vanilla leather armor is a white base layer tinted with the default
+        // leather dye, then composited with its detail overlay.
+        var overlay = LoadBitmap($"Assets/Minecraft/Items/{name}_overlay.png");
+        return ComposeLeatherArmor(baseTexture, overlay);
+    }
+
+    private static BitmapImage LoadBitmap(string relativePath)
+    {
+        var uri = new Uri($"pack://application:,,,/BloodrusherLauncher;component/{relativePath}", UriKind.Absolute);
         var image = new BitmapImage();
         image.BeginInit();
         image.UriSource = uri;
@@ -605,6 +618,48 @@ internal sealed class CraftingCaptchaWindow : Window
         image.EndInit();
         image.Freeze();
         return image;
+    }
+
+    private static BitmapSource ComposeLeatherArmor(BitmapSource baseSource, BitmapSource overlaySource)
+    {
+        var baseBitmap = new FormatConvertedBitmap(baseSource, PixelFormats.Bgra32, null, 0);
+        var overlayBitmap = new FormatConvertedBitmap(overlaySource, PixelFormats.Bgra32, null, 0);
+        var width = baseBitmap.PixelWidth;
+        var height = baseBitmap.PixelHeight;
+        if (overlayBitmap.PixelWidth != width || overlayBitmap.PixelHeight != height)
+            throw new InvalidDataException("Leather armor overlay dimensions do not match its base texture.");
+
+        var stride = width * 4;
+        var basePixels = new byte[stride * height];
+        var overlayPixels = new byte[stride * height];
+        baseBitmap.CopyPixels(basePixels, stride, 0);
+        overlayBitmap.CopyPixels(overlayPixels, stride, 0);
+        var output = new byte[basePixels.Length];
+
+        const double tintR = 160.0 / 255.0;
+        const double tintG = 101.0 / 255.0;
+        const double tintB = 64.0 / 255.0;
+        for (var i = 0; i < output.Length; i += 4)
+        {
+            var baseAlpha = basePixels[i + 3] / 255.0;
+            var overlayAlpha = overlayPixels[i + 3] / 255.0;
+            var outAlpha = overlayAlpha + baseAlpha * (1.0 - overlayAlpha);
+            if (outAlpha <= 0)
+                continue;
+
+            var tintedB = basePixels[i] * tintB;
+            var tintedG = basePixels[i + 1] * tintG;
+            var tintedR = basePixels[i + 2] * tintR;
+            output[i] = (byte)Math.Clamp((overlayPixels[i] * overlayAlpha + tintedB * baseAlpha * (1.0 - overlayAlpha)) / outAlpha, 0, 255);
+            output[i + 1] = (byte)Math.Clamp((overlayPixels[i + 1] * overlayAlpha + tintedG * baseAlpha * (1.0 - overlayAlpha)) / outAlpha, 0, 255);
+            output[i + 2] = (byte)Math.Clamp((overlayPixels[i + 2] * overlayAlpha + tintedR * baseAlpha * (1.0 - overlayAlpha)) / outAlpha, 0, 255);
+            output[i + 3] = (byte)(outAlpha * 255);
+        }
+
+        var result = new WriteableBitmap(width, height, baseBitmap.DpiX, baseBitmap.DpiY, PixelFormats.Bgra32, null);
+        result.WritePixels(new Int32Rect(0, 0, width, height), output, stride, 0);
+        result.Freeze();
+        return result;
     }
 
     private Border MakePanel() => new()
