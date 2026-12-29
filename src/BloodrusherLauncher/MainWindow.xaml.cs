@@ -598,8 +598,17 @@ public partial class MainWindow : Window
         foreach(var border in FindVisualChildren<Border>(PageContent))
         {
             if(IsInsideKeepArtwork(border) || IsInsideButton(border)) continue;
-            if(border.Background is SolidColorBrush || border.Background==null) border.Background=card;
-            if(border.BorderBrush is SolidColorBrush || border.BorderBrush==null) border.BorderBrush=line;
+
+            // Preserve intentionally transparent containers. Replacing every
+            // SolidColorBrush also replaced Brushes.Transparent with an opaque
+            // theme card, creating a large panel over the Home background.
+            if(border.Background == null ||
+               (border.Background is SolidColorBrush backgroundBrush && backgroundBrush.Color.A > 0))
+                border.Background=card;
+
+            if(border.BorderBrush == null ||
+               (border.BorderBrush is SolidColorBrush borderBrush && borderBrush.Color.A > 0))
+                border.BorderBrush=line;
         }
         foreach(var text in FindVisualChildren<TextBlock>(PageContent))
         {
