@@ -19,7 +19,7 @@ internal sealed class RedstoneCaptchaWindow : Window
     private readonly Button[,] buttons = new Button[Size, Size];
     private readonly Grid board = new();
     private readonly TextBlock status = new();
-    private readonly int[,] directions = { { 0, -1 }, { 1, 0 }, { 0, 1 }, { -1, 0 } };
+    private static readonly int[,] Directions = { { 0, -1 }, { 1, 0 }, { 0, 1 }, { -1, 0 } };
     private Puzzle puzzle = null!;
     private bool completed;
 
@@ -119,6 +119,7 @@ internal sealed class RedstoneCaptchaWindow : Window
         Grid.SetColumn(board, 1);
         outer.Children.Add(board);
 
+        NewPuzzle();
         var source = new TextBlock { Text = "🔥", FontSize = 25, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var target = new TextBlock { Text = "🧨", FontSize = 25, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         PlaceMarker(outer, source, true);
@@ -144,8 +145,6 @@ internal sealed class RedstoneCaptchaWindow : Window
         Grid.SetRow(actions, 4);
         root.Children.Add(actions);
         Content = root;
-
-        NewPuzzle();
     }
 
     private void PlaceMarker(Grid outer, TextBlock marker, bool isSource)
@@ -345,8 +344,8 @@ internal sealed class RedstoneCaptchaWindow : Window
             var col = current % Size;
             foreach (var port in tiles[row, col].Ports)
             {
-                var nr = row + directions[port, 1];
-                var nc = col + directions[port, 0];
+                var nr = row + Directions[port, 1];
+                var nc = col + Directions[port, 0];
                 if (nr < 0 || nr >= Size || nc < 0 || nc >= Size)
                 {
                     if (current == puzzle.Finish && port == puzzle.FinishSide)
@@ -386,13 +385,14 @@ internal sealed class RedstoneCaptchaWindow : Window
             };
             canvas.Children.Add(line);
         }
-        canvas.Children.Add(new Ellipse
+        var center = new Ellipse
         {
             Width = 11, Height = 11,
             Fill = new SolidColorBrush(active ? Colors.White : color)
-        });
-        Canvas.SetLeft(canvas.Children[^1], 26.5);
-        Canvas.SetTop(canvas.Children[^1], 26.5);
+        };
+        canvas.Children.Add(center);
+        Canvas.SetLeft(center, 26.5);
+        Canvas.SetTop(center, 26.5);
         buttons[row, col].Content = canvas;
         buttons[row, col].Background = new SolidColorBrush(active
             ? Color.FromRgb(75, 20, 29)
