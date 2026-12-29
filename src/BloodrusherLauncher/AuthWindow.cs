@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace BloodrusherLauncher;
 
@@ -22,10 +23,14 @@ public sealed class AuthWindow : Window
     private TextBlock message = new();
     private string currentPage = "login";
     private TextBox? login;
-    private TextBox? email;
+    private TextBox? phone;
     private PasswordBox? password;
     private PasswordBox? confirmPassword;
-    private TextBox? recoveryCode;
+    private DispatcherTimer? callTimer;
+    private int callSecondsRemaining;
+    private string? pendingLogin;
+    private string? pendingPhone;
+    private string? pendingPassword;
 
     public AuthWindow(string theme)
     {
@@ -128,9 +133,9 @@ public sealed class AuthWindow : Window
         content.Children.Clear();
         login = null;
         password = null;
-        email = null;
+        phone = null;
         confirmPassword = null;
-        recoveryCode = null;
+        StopCallTimer();
 
         var form = CreateForm("ВХОД В АККАУНТ", "Войдите, чтобы продолжить в Bloodrusher");
         login = AddTextField(form, "Логин", "Введите логин");
@@ -162,84 +167,29 @@ public sealed class AuthWindow : Window
 
     private void ShowRegistration()
     {
+        StopCallTimer();
         currentPage = "register";
         content.Children.Clear();
         var form = CreateForm("СОЗДАНИЕ АККАУНТА", "Зарегистрируйте аккаунт Bloodrusher");
+        phone = AddTextField(form, "Номер телефона", "+7 900 000-00-00");
         login = AddTextField(form, "Логин", "Придумайте логин");
-        email = AddTextField(form, "Почта или номер телефона", "name@example.com или +7 900 000-00-00");
-        recoveryCode = AddTextField(form, "Код подтверждения", "Введите код из письма или SMS");
-        form.Children.Add(SecondaryButton("ОТПРАВИТЬ КОД", () =>
-        {
-            var contactType = GetContactType(email?.Text);
-            if (contactType == ContactType.Invalid)
-                SetMessage("Введите корректную почту или номер телефона.", true);
-            else
-                SetMessage(contactType == ContactType.Email
-                    ? "Код будет отправлен на указанную электронную почту после подключения почтового сервиса."
-                    : "Код будет отправлен по SMS после подключения SMS-сервиса.", false);
-        }));
         password = AddPasswordField(form, "Пароль", "Придумайте пароль");
         confirmPassword = AddPasswordField(form, "Повторите пароль", "Повторите пароль");
-        form.Children.Add(PrimaryButton("СОЗДАТЬ АККАУНТ", () =>
+        form.Children.Add(PrimaryButton("ЗАРЕГИСТРИРОВАТЬСЯ", () =>
         {
-            if (string.IsNullOrWhiteSpace(login?.Text) ||
-                GetContactType(email?.Text) == ContactType.Invalid ||
-                string.IsNullOrWhiteSpace(recoveryCode?.Text) ||
-                string.IsNullOrEmpty(password?.Password) ||
-                string.IsNullOrEmpty(confirmPassword?.Password))
+            if (!IsValidPhone(phone?.Text))
             {
-                SetMessage("Заполните все поля и подтвердите почту или телефон кодом.", true);
+                SetMessage("Введите корректный номер телефона.", true);
                 return;
             }
-            if (password.Password.Length < 8)
+            if (string.IsNullOrWhiteSpace(login?.Text))
             {
-                SetMessage("Пароль должен содержать не менее 8 символов.", true);
-                return;
-            }
-            if (password.Password != confirmPassword.Password)
-            {
-                SetMessage("Пароли не совпадают.", true);
-                return;
-            }
-            SetMessage("Форма заполнена. Проверка кода и создание аккаунта станут доступны после подключения серверной части.", false);
-        }));
-        form.Children.Add(CenterLine("Уже есть аккаунт? ", "Войти", ShowLogin));
-        form.Children.Add(DemoNotice());
-    }
-
-    private void ShowRecovery()
-    {
-        currentPage = "recovery";
-        content.Children.Clear();
-        var form = CreateForm("ВОССТАНОВЛЕНИЕ ПАРОЛЯ", "Восстановите доступ к аккаунту Bloodrusher");
-        email = AddTextField(form, "Почта или номер телефона", "name@example.com или +7 900 000-00-00");
-        recoveryCode = AddTextField(form, "Код подтверждения", "Введите код из письма или SMS");
-        password = AddPasswordField(form, "Новый пароль", "Введите новый пароль");
-        confirmPassword = AddPasswordField(form, "Повторите новый пароль", "Повторите новый пароль");
-        form.Children.Add(SecondaryButton("ОТПРАВИТЬ КОД", () =>
-        {
-            if (string.IsNullOrWhiteSpace(email?.Text) || !email.Text.Contains('@') || !email.Text.Contains('.'))
-                SetMessage("Введите корректную почту или номер телефона.", true);
-            else
-                SetMessage(GetContactType(email?.Text) == ContactType.Email
-                    ? "Код будет отправлен на почту после подключения почтового сервиса."
-                    : "Код будет отправлен по SMS после подключения SMS-сервиса.", false);
-        }));
-        form.Children.Add(PrimaryButton("ИЗМЕНИТЬ ПАРОЛЬ", () =>
-        {
-            if (GetContactType(email?.Text) == ContactType.Invalid)
-            {
-                SetMessage("Введите корректную почту или номер телефона.", true);
-                return;
-            }
-            if (string.IsNullOrWhiteSpace(recoveryCode?.Text))
-            {
-                SetMessage("Введите код подтверждения из письма или SMS.", true);
+                SetMessage("Придумайте логин.", true);
                 return;
             }
             if (string.IsNullOrEmpty(password?.Password) || password.Password.Length < 8)
             {
-                SetMessage("Новый пароль должен содержать не менее 8 символов.", true);
+                SetMessage("Пароль должен содержать не менее 8 символов.", true);
                 return;
             }
             if (password.Password != confirmPassword?.Password)
@@ -247,35 +197,179 @@ public sealed class AuthWindow : Window
                 SetMessage("Пароли не совпадают.", true);
                 return;
             }
-            SetMessage("Форма заполнена. Изменение пароля станет доступно после подключения сервера и почтового сервиса.", false);
+
+            pendingPhone = NormalizePhone(phone!.Text);
+            pendingLogin = login!.Text.Trim();
+            pendingPassword = password!.Password;
+            ShowCallWaiting(isRegistration: true);
+        }));
+        form.Children.Add(CenterLine("Уже есть аккаунт? ", "Войти", ShowLogin));
+        form.Children.Add(DemoNotice());
+    }
+
+    private void ShowRecovery()
+    {
+        StopCallTimer();
+        currentPage = "recovery";
+        content.Children.Clear();
+        var form = CreateForm("ВОССТАНОВЛЕНИЕ ДОСТУПА", "Подтвердите номер телефона, привязанный к аккаунту");
+        phone = AddTextField(form, "Номер телефона", "+7 900 000-00-00");
+        form.Children.Add(PrimaryButton("ПРОДОЛЖИТЬ", () =>
+        {
+            if (!IsValidPhone(phone?.Text))
+            {
+                SetMessage("Введите корректный номер телефона.", true);
+                return;
+            }
+
+            pendingPhone = NormalizePhone(phone!.Text);
+            ShowCallWaiting(isRegistration: false);
         }));
         form.Children.Add(CenterLine("Вспомнили пароль? ", "Вернуться ко входу", ShowLogin));
         form.Children.Add(DemoNotice());
     }
 
-    private enum ContactType { Invalid, Email, Phone }
-
-    private static ContactType GetContactType(string? value)
+    private void ShowCallWaiting(bool isRegistration)
     {
-        var input = (value ?? string.Empty).Trim();
-        if (input.Length == 0) return ContactType.Invalid;
+        StopCallTimer();
+        currentPage = isRegistration ? "register-call" : "recovery-call";
+        content.Children.Clear();
 
-        if (input.Contains('@'))
+        var form = CreateForm(
+            isRegistration ? "ПОДТВЕРЖДЕНИЕ РЕГИСТРАЦИИ" : "ВОССТАНОВЛЕНИЕ ДОСТУПА",
+            "Подтвердите владение номером телефона");
+        form.Children.Add(new TextBlock
         {
-            var at = input.IndexOf('@');
-            return at > 0 && at == input.LastIndexOf('@') &&
-                   input[(at + 1)..].Contains('.') &&
-                   !input.Any(char.IsWhiteSpace)
-                ? ContactType.Email
-                : ContactType.Invalid;
+            Text = "Для завершения позвоните с указанного номера на номер ниже.\nЗвонок бесплатный.",
+            Foreground = foreground,
+            FontSize = 13,
+            TextAlignment = TextAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 16)
+        });
+        var destination = new TextBlock
+        {
+            Text = "Номер для звонка появится после подключения SMS.RU",
+            Foreground = accent,
+            FontSize = 18,
+            FontWeight = FontWeights.Bold,
+            TextAlignment = TextAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 4, 0, 12)
+        };
+        form.Children.Add(destination);
+
+        var timerText = new TextBlock
+        {
+            Text = "Ожидание подтверждения: 05:00",
+            Foreground = foreground,
+            FontSize = 13,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 4, 0, 10)
+        };
+        form.Children.Add(timerText);
+        var status = new TextBlock
+        {
+            Text = "Ожидаем подтверждение звонка…",
+            Foreground = muted,
+            FontSize = 11,
+            TextAlignment = TextAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 8)
+        };
+        form.Children.Add(status);
+        form.Children.Add(SecondaryButton("ОТМЕНИТЬ", () =>
+        {
+            StopCallTimer();
+            if (isRegistration) ShowRegistration(); else ShowRecovery();
+        }));
+        form.Children.Add(DemoNotice());
+
+        callSecondsRemaining = 300;
+        callTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        callTimer.Tick += (_, _) =>
+        {
+            callSecondsRemaining--;
+            timerText.Text = $"Ожидание подтверждения: {callSecondsRemaining / 60:00}:{callSecondsRemaining % 60:00}";
+            if (callSecondsRemaining <= 0)
+            {
+                StopCallTimer();
+                status.Text = "Время ожидания истекло. Попробуйте начать подтверждение заново.";
+                status.Foreground = Brush("#FFFF7D85");
+            }
+        };
+        callTimer.Start();
+    }
+
+    // Called by the future SMS.RU verification flow only after the server
+    // confirms the caller ID. The client must never mark a call as verified itself.
+    private void OnCallVerificationSucceeded(bool isRegistration)
+    {
+        StopCallTimer();
+        if (isRegistration)
+        {
+            DialogResult = true;
+            return;
         }
 
-        var digits = new string(input.Where(char.IsDigit).ToArray());
-        var allowed = input.All(ch => char.IsDigit(ch) || ch is '+' or '-' or '(' or ')' or ' ');
-        return allowed && digits.Length >= 10 && digits.Length <= 15
-            ? ContactType.Phone
-            : ContactType.Invalid;
+        ShowRecoveryChoice();
     }
+
+    private void ShowRecoveryChoice()
+    {
+        currentPage = "recovery-choice";
+        content.Children.Clear();
+        var form = CreateForm("НОМЕР ПОДТВЕРЖДЁН", "Выберите, что хотите сделать с аккаунтом");
+        form.Children.Add(PrimaryButton("ВОЙТИ", () =>
+        {
+            DialogResult = true;
+        }));
+        form.Children.Add(SecondaryButton("СМЕНИТЬ ПАРОЛЬ", ShowChangePassword));
+    }
+
+    private void ShowChangePassword()
+    {
+        currentPage = "change-password";
+        content.Children.Clear();
+        var form = CreateForm("СМЕНА ПАРОЛЯ", "Придумайте новый пароль для аккаунта");
+        password = AddPasswordField(form, "Новый пароль", "Введите новый пароль");
+        confirmPassword = AddPasswordField(form, "Повторите новый пароль", "Повторите новый пароль");
+        form.Children.Add(PrimaryButton("ПОДТВЕРДИТЬ", () =>
+        {
+            if (string.IsNullOrEmpty(password?.Password) || password.Password.Length < 8)
+            {
+                SetMessage("Пароль должен содержать не менее 8 символов.", true);
+                return;
+            }
+            if (password.Password != confirmPassword?.Password)
+            {
+                SetMessage("Пароли не совпадают.", true);
+                return;
+            }
+
+            // Password update and session creation will be performed by the backend.
+            SetMessage("Интерфейс готов. Для сохранения пароля требуется подключение серверной части.", false);
+        }));
+    }
+
+    private void StopCallTimer()
+    {
+        if (callTimer is null) return;
+        callTimer.Stop();
+        callTimer = null;
+    }
+
+    private static bool IsValidPhone(string? value)
+    {
+        var input = (value ?? string.Empty).Trim();
+        var digits = new string(input.Where(char.IsDigit).ToArray());
+        return input.Length > 0 &&
+               input.All(ch => char.IsDigit(ch) || ch is '+' or '-' or '(' or ')' or ' ') &&
+               digits.Length >= 10 && digits.Length <= 15;
+    }
+
+    private static string NormalizePhone(string value)
+        => "+" + new string(value.Where(char.IsDigit).ToArray());
 
     private StackPanel CreateForm(string heading, string subtitle)
     {
@@ -475,7 +569,7 @@ public sealed class AuthWindow : Window
             Margin = new Thickness(0, 8, 0, 0),
             Child = new TextBlock
             {
-                Text = "Предварительный интерфейс. Регистрация, проверка пароля и отправка писем заработают после подключения серверной части.",
+                Text = "Предварительный интерфейс. Проверка звонка и операции с аккаунтом заработают после подключения серверной части SMS.RU.",
                 Foreground = muted,
                 FontSize = 10,
                 TextWrapping = TextWrapping.Wrap,
