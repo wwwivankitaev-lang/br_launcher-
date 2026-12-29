@@ -71,8 +71,10 @@ public static class CaptchaRecipeCatalog
                 material, material, null, material, stick, null, null, stick, null));
             recipes.Add(RecipeDefinition.Shaped($"{prefix}_shovel", $"minecraft:{prefix}_shovel", 1, 1, 3,
                 material, stick, stick));
-            recipes.Add(RecipeDefinition.Shaped($"{prefix}_hoe", $"minecraft:{prefix}_hoe", 1, 3, 2,
-                material, material, null, null, stick, null));
+            // Minecraft Java 1.21.4: two materials across the top,
+            // then two sticks vertically in the right-hand column.
+            recipes.Add(RecipeDefinition.Shaped($"{prefix}_hoe", $"minecraft:{prefix}_hoe", 1, 2, 3,
+                material, material, null, stick, null, stick));
             recipes.Add(RecipeDefinition.Shaped($"{prefix}_sword", $"minecraft:{prefix}_sword", 1, 1, 3,
                 material, material, stick));
         }
