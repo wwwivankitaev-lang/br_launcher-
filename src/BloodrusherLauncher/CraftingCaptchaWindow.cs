@@ -608,6 +608,32 @@ internal sealed class CraftingCaptchaWindow : Window
         return CreatePixelImage(visual, size);
     }
 
+    private static void Pixel(DrawingContext drawing, string color, double x, double y, double width, double height)
+    {
+        drawing.DrawRectangle(Brush(color), null, new Rect(x, y, width, height));
+    }
+
+    private static FrameworkElement CreatePixelImage(DrawingVisual visual, double size)
+    {
+        // Render the 32x32 pixel-art drawing to a bitmap so it scales like the
+        // other inventory sprites and remains crisp at small sizes.
+        var bitmap = new RenderTargetBitmap(32, 32, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        bitmap.Freeze();
+
+        var image = new Image
+        {
+            Source = bitmap,
+            Width = size,
+            Height = size,
+            Stretch = Stretch.Uniform,
+            SnapsToDevicePixels = true,
+            UseLayoutRounding = true
+        };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
+        return image;
+    }
+
     private static BitmapSource LoadItemTexture(string itemId)
     {
         var name = itemId.Split(':').Last();
